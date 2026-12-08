@@ -1,0 +1,369 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const eventSubClose = vi.hoisted(() => vi.fn());
+const sevenTvClose = vi.hoisted(() => vi.fn());
+const connectTwitchChat = vi.hoisted(() => vi.fn());
+const connectKickChat = vi.hoisted(() => vi.fn());
+const connectBrowser = vi.hoisted(() => vi.fn<(options: {platform:'kick';channel:string;signal?:AbortSignal;onStateChange?:(state:'connected')=>void})=>{close:()=>void}>());
+const connectChatbusRelay = vi.hoisted(() => vi.fn());
+const getLocalChatbusRelayStatus = vi.hoisted(() => vi.fn());
+const connectYouTubeChat = vi.hoisted(() => vi.fn());
+const connectSevenTvLive = vi.hoisted(() => vi.fn());
+const resolveTwitchUserId = vi.hoisted(() => vi.fn());
+const getViewerBadges = vi.hoisted(() => vi.fn());
+const getYouTubeLocalAccessToken = vi.hoisted(() => vi.fn());
+
+vi.mock('@myrqyry/chatbus', () => ({
+  connectTwitchChat,
+  connectKickChat,
+  connectYouTubeChat,
+  connectSevenTvLive,
+  resolveTwitchUserId,
+  mergeCandidates: vi.fn(() => ({})),
+  mergeBadges: vi.fn((...groups: unknown[][]) => groups.flat()),
+  replaceSevenTvChannelCandidates: vi.fn((_base, next) => next),
+}));
+
+vi.mock('@myrqyry/chatbus/relay',()=>({connectChatbusRelay}));
+vi.mock('../utils/chatbusRelay',()=>({getLocalChatbusRelayStatus}));
+vi.mock('@myrqyry/chatbus/browser',()=>({createBrowserChatSource:()=>({connect:connectBrowser})}));
+
+vi.mock('tmi.js', () => ({
+  default: { Client: vi.fn() },
+}));
+
+vi.mock('../utils/emoteLoader', () => ({
+  loadEmotesDetailed: vi.fn(() => Promise.resolve({
+    emotes: {},
+    chatbusEmotes: {},
+    candidates: [],
+    complete: true,
+    fromCache: false,
+  })),
+  rememberEmoteSnapshot: vi.fn(),
+  replaceMetadataLessSevenTvChannelEmotes: vi.fn((current) => current),
+  toSketchyEmoteMap: vi.fn(() => ({})),
+}));
+
+
+vi.mock('../utils/localOAuth',()=>({
+  getYouTubeLocalAccessToken,
+}));
+vi.mock('../utils/viewerBadges', () => ({
+  getViewerBadges,
+  clearViewerBadgeCache: vi.fn(),
+}));
+
+vi.mock('../utils/badgeLoader', () => ({
+  loadBadges: vi.fn(() => Promise.resolve({})),
+}));
+
+vi.mock('../utils/sevenTVLoader', () => ({
+  getSevenTVPaint: vi.fn(() => Promise.resolve(null)),
+  clearSevenTVCache: vi.fn(),
+}));
+
+import { DEFAULT_SETTINGS } from '../components/SettingsPanel/constants';
+import { useSettingsStore } from '../stores/settingsStore';
+import { useSketchyChat } from './useSketchyChat';
+
+describe('useSketchyChat transport lifecycle', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('VITE_TWITCH_ACCESS_TOKEN', 'test-token');
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(callback, 0));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+    getViewerBadges.mockResolvedValue([]);
+    getYouTubeLocalAccessToken.mockResolvedValue(null);
+    getLocalChatbusRelayStatus.mockResolvedValue({available:false,protocol:1,platforms:[]});
+    connectChatbusRelay.mockImplementation((options)=>{options.onStateChange?.('connected');return Promise.resolve({close:eventSubClose});});
+    resolveTwitchUserId.mockResolvedValue('1234');
+    connectSevenTvLive.mockResolvedValue({
+      close: sevenTvClose,
+      candidates: () => [],
+      personalEmotes: () => ({}),
+    });
+    connectTwitchChat.mockImplementation((options) => {
+      options.onStateChange?.('connected');
+      return Promise.resolve({ close: eventSubClose });
+    });
+    connectBrowser.mockImplementation((options) => {
+      options.onStateChange?.('connected');
+      return { close: eventSubClose };
+    });
+    connectYouTubeChat.mockImplementation((options) => {
+      options.onStateChange?.('connected');
+      return Promise.resolve({ liveChat:{liveChatId:'live-1',videoId:options.videoId}, close: eventSubClose });
+    });
+    useSettingsStore.getState().actions.replaceSettings({
+      ...DEFAULT_SETTINGS,
+      channel: 'streamer',
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    useSettingsStore.getState().actions.replaceSettings({ ...DEFAULT_SETTINGS });
+  });
+
+  it('attaches resolved user badges to the actual incoming Chatbus message without changing its native roles', async () => {
+    const badge = { id: 'b1', provider: 'bttv', scope: 'user',
+      images: [{ url: 'https://cdn.example/b1.svg' }] };
+    getViewerBadges.mockResolvedValue([badge]);
+    const { result, unmount } = renderHook(() => useSketchyChat({
+      ...DEFAULT_SETTINGS, channel: 'streamer',
+    }));
+    await act(async () => { await result.current.handleConnect(); });
+    const connectOptions = connectTwitchChat.mock.calls[0][0];
+    await act(async () => {
+      connectOptions.onEvent({
+        type: 'message', platform: 'twitch', timestamp: 17,
+        message: {
+          id: 'message-1', platform: 'twitch', channelName: 'streamer',
+          user: { platform: 'twitch', id: '42', username: 'viewer',
+            badgeRefs: [{ id: 'subscriber', version: '12', provider: 'twitch' }] },
+          text: 'hi', fragments: [{ type: 'text', text: 'hi' }], timestamp: 17,
+        },
+      });
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(getViewerBadges).toHaveBeenCalledWith('42', 'viewer');
+    expect(result.current.messages[0]).toMatchObject({
+      id: 'message-1', badges: { subscriber: '12' },
+      cosmeticBadges: [badge],
+    });
+    unmount();
+  });
+
+  it('retires active transports and resets UI state when reconnecting with an empty channel', async () => {
+    const { result, unmount } = renderHook(() => useSketchyChat({
+      ...DEFAULT_SETTINGS,
+      channel: 'streamer',
+    }));
+
+    await act(async () => {
+      await result.current.handleConnect();
+    });
+
+    expect(result.current.connected).toBe(true);
+    expect(result.current.activeChannel).toBe('streamer');
+    expect(result.current.connectionState).toBe('connected');
+    act(() => {
+      useSettingsStore.getState().actions.replaceSettings({
+        ...DEFAULT_SETTINGS,
+        channel: '',
+      });
+    });
+
+    await act(async () => {
+      await result.current.handleConnect();
+    });
+
+    expect(eventSubClose).toHaveBeenCalledTimes(1);
+    expect(sevenTvClose).toHaveBeenCalledTimes(1);
+    expect(connectTwitchChat).toHaveBeenCalledTimes(1);
+    expect(result.current.connected).toBe(false);
+    expect(result.current.activeChannel).toBeNull();
+    expect(result.current.connectionState).toBe('idle');
+    expect(result.current.connectionError).toBeNull();
+
+    unmount();
+  });
+
+  it('keeps overflow messages visually retiring until their exit completes, without exceeding the active cap', async () => {
+    const {result, unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, channel:'streamer', maxMessages:1,
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+    const event=(id:string)=>({
+      type:'message', platform:'twitch', timestamp:17,
+      message:{
+        id, platform:'twitch', channelName:'streamer',
+        user:{platform:'twitch',id:'u1',username:'viewer'},
+        text:'hello '+id, fragments:[{type:'text',text:'hello '+id}],timestamp:17,
+      },
+    });
+    act(()=>{emit(event('one')); emit(event('two'));});
+    expect(result.current.messages.map(message=>message.id)).toEqual(['two']);
+    expect(result.current.retiringMessages.map(message=>message.id)).toEqual(['one']);
+    act(()=>{result.current.handleExpire('one');});
+    expect(result.current.retiringMessages).toEqual([]);
+    expect(result.current.messages.map(message=>message.id)).toEqual(['two']);
+    unmount();
+  });
+
+  it('releases offscreen active messages in one batch without cancelling retiring exits', async () => {
+    const { result, unmount } = renderHook(() => useSketchyChat({
+      ...DEFAULT_SETTINGS, channel: 'streamer', maxMessages: 2,
+    }));
+    await act(async () => { await result.current.handleConnect(); });
+    const emit = connectTwitchChat.mock.calls[0][0].onEvent;
+    const event = (id: string) => ({
+      type: 'message', platform: 'twitch', timestamp: 17,
+      message: {
+        id, platform: 'twitch', channelName: 'streamer',
+        user: { platform: 'twitch', id: 'u1', username: 'viewer' },
+        text: 'hello ' + id, fragments: [{type: 'text', text: 'hello ' + id}], timestamp: 17,
+      },
+    });
+    act(() => { emit(event('old')); emit(event('middle')); emit(event('new')); });
+    expect(result.current.messages.map(m => m.id)).toEqual(['middle', 'new']);
+    expect(result.current.retiringMessages.map(m => m.id)).toEqual(['old']);
+    act(() => { result.current.cullOffscreenMessages(['old', 'middle', 'missing']); });
+    expect(result.current.messages.map(m => m.id)).toEqual(['new']);
+    expect(result.current.retiringMessages.map(m => m.id)).toEqual(['old']);
+    unmount();
+  });
+
+  it('animates one Chatbus delete without keeping the message in active chat, then fully releases it',async()=>{
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS,channel:'streamer',deleteAnimation:'scribble',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+    await act(async()=>{await Promise.resolve(emit({
+      type:'message',platform:'twitch',timestamp:17,
+      message:{
+        id:'target',platform:'twitch',channelName:'streamer',
+        user:{platform:'twitch',id:'u1',username:'viewer'},
+        text:'delete me',fragments:[{type:'text',text:'delete me'}],timestamp:17,
+      },
+    }));});
+    expect(result.current.messages.map(m=>m.id)).toEqual(['target']);
+    await act(async()=>{await Promise.resolve(emit({type:'message-delete',platform:'twitch',timestamp:18,data:{messageId:'target'}}));});
+    expect(result.current.messages).toHaveLength(0);
+    expect(result.current.retiringMessages).toHaveLength(1);
+    expect(result.current.retiringMessages[0].deletionStyle).toBe('scribble');
+    act(()=>{result.current.handleExpire('target');});
+    expect(result.current.retiringMessages).toHaveLength(0);
+    unmount();
+  });
+
+  it('supports instant removal on explicit none, without any visual retirement',async()=>{
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS,channel:'streamer',deleteAnimation:'none',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+    await act(async()=>{await Promise.resolve(emit({
+      type:'message',platform:'twitch',timestamp:17,
+      message:{id:'target',platform:'twitch',channelName:'streamer',
+        user:{platform:'twitch',id:'u1',username:'viewer'},
+        text:'delete me',fragments:[{type:'text',text:'delete me'}],timestamp:17},
+    }));});
+    await act(async()=>{await Promise.resolve(emit({type:'message-delete',platform:'twitch',timestamp:18,data:{messageId:'target'}}));});
+    expect(result.current.messages).toHaveLength(0);
+    expect(result.current.retiringMessages).toHaveLength(0);
+    unmount();
+  });
+
+  it('does not let moderation preserve an already-retiring message', async()=>{
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, channel:'streamer', maxMessages:1,
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+    const event=(id:string)=>({
+      type:'message', platform:'twitch', timestamp:17,
+      message:{
+        id, platform:'twitch', channelName:'streamer',
+        user:{platform:'twitch',id:'u1',username:'viewer'},
+        text:'hello',fragments:[{type:'text',text:'hello'}],timestamp:17,
+      },
+    });
+    act(()=>{emit(event('one')); emit(event('two'));});
+    expect(result.current.retiringMessages.map(m=>m.id)).toEqual(['one']);
+    act(()=>{emit({type:'message-delete',platform:'twitch',timestamp:19,
+      data:{messageId:'one'}});});
+    expect(result.current.retiringMessages).toHaveLength(0);
+    act(()=>{emit({type:'system', platform:'twitch',timestamp:20,
+      data:{kind:'chat-clear'}});});
+    expect(result.current.messages).toHaveLength(0);
+    unmount();
+  });
+
+
+  it('uses the local Chatbus relay for Kick when the host advertises it', async () => {
+    getLocalChatbusRelayStatus.mockResolvedValue({available:true,protocol:1,platforms:['kick']});
+    useSettingsStore.getState().actions.replaceSettings({
+      ...DEFAULT_SETTINGS, platform:'kick', channel:'kickstreamer',
+    });
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, platform:'kick', channel:'kickstreamer',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    expect(connectChatbusRelay).toHaveBeenCalledTimes(1);
+    expect(connectChatbusRelay.mock.calls[0][0]).toMatchObject({platform:'kick',target:'kickstreamer'});
+    expect(connectKickChat).not.toHaveBeenCalled();
+    expect(connectBrowser).not.toHaveBeenCalled();
+    expect(result.current.connected).toBe(true);
+    unmount();
+  });
+
+  it('uses the shared Chatbus browser source when no relay is available', async () => {
+    useSettingsStore.getState().actions.replaceSettings({
+      ...DEFAULT_SETTINGS, platform:'kick', channel:'kickstreamer',
+    });
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, platform:'kick', channel:'kickstreamer',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    expect(connectKickChat).not.toHaveBeenCalled();
+    expect(connectBrowser).toHaveBeenCalledTimes(1);
+    expect(connectBrowser.mock.calls[0][0]).toMatchObject({platform:'kick',channel:'kickstreamer'});
+    expect(connectTwitchChat).not.toHaveBeenCalled();
+    expect(result.current.connected).toBe(true);
+    unmount();
+  });
+
+  it('connects YouTube through Chatbus using configured video credentials', async () => {
+    vi.stubEnv('VITE_YOUTUBE_API_KEY','youtube-key');
+    useSettingsStore.getState().actions.replaceSettings({
+      ...DEFAULT_SETTINGS, platform:'youtube', youtubeVideoId:'abc123xyz00',
+    });
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, platform:'youtube', youtubeVideoId:'abc123xyz00',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    expect(connectYouTubeChat).toHaveBeenCalledTimes(1);
+    expect(connectYouTubeChat.mock.calls[0][0]).toMatchObject({videoId:'abc123xyz00',apiKey:'youtube-key'});
+    expect(connectTwitchChat).not.toHaveBeenCalled();
+    expect(result.current.connected).toBe(true);
+    unmount();
+  });
+
+
+  it('uses the local Chatbus OAuth access token when no API key is configured', async () => {
+    vi.stubEnv('VITE_YOUTUBE_API_KEY','');
+    getYouTubeLocalAccessToken.mockResolvedValue('oauth-access');
+    useSettingsStore.getState().actions.replaceSettings({
+      ...DEFAULT_SETTINGS, platform:'youtube', youtubeVideoId:'abc123xyz00',
+    });
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, platform:'youtube', youtubeVideoId:'abc123xyz00',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    expect(connectYouTubeChat.mock.calls[0][0]).toMatchObject({videoId:'abc123xyz00',accessToken:'oauth-access'});
+    expect(connectYouTubeChat.mock.calls[0][0].apiKey).toBeUndefined();
+    unmount();
+  });
+
+  it('reports a clear error when YouTube has neither local OAuth nor an API key', async () => {
+    vi.stubEnv('VITE_YOUTUBE_API_KEY','');
+    useSettingsStore.getState().actions.replaceSettings({
+      ...DEFAULT_SETTINGS, platform:'youtube', youtubeVideoId:'abc123xyz00',
+    });
+    const {result,unmount}=renderHook(()=>useSketchyChat({
+      ...DEFAULT_SETTINGS, platform:'youtube', youtubeVideoId:'abc123xyz00',
+    }));
+    await act(async()=>{await result.current.handleConnect();});
+    expect(connectYouTubeChat).not.toHaveBeenCalled();
+    expect(result.current.connectionState).toBe('error');
+    expect(result.current.connectionError).toContain('Sign in to YouTube');
+    unmount();
+  });
+
+});

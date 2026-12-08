@@ -1,0 +1,417 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f1a0d" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>ScribbleChat Overlay</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='78'%3E%F0%9F%93%9D%3C/text%3E%3C/svg%3E">
+    <link href="https://fonts.googleapis.com/css2?family=Annie+Use+Your+Telescope&family=Fuzzy+Bubbles:wght@400;700&family=Indie+Flower&family=Just+Me+Again+Down+Here&family=Lacquer&family=Mansalva&family=Reenie+Beanie&family=Waiting+for+the+Sunrise&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <style>
+      /* Global aesthetic overrides */
+      :root {
+        --color-base: #0f1a0d;
+        --color-board: #142318;
+        --color-panel: #1f2f20;
+        --color-text: #f4f6ff;
+        --color-accent: #8fd4ff;
+        --color-dim: rgba(255, 255, 255, 0.64);
+        --radius-soft: 22px;
+        --shadow-board: 0 10px 40px rgba(0, 0, 0, 0.45);
+        --gap-lg: 1.5rem;
+        --gap-md: 1rem;
+        --gap-sm: 0.6rem;
+      }
+
+      body {
+        font-family: 'Fuzzy Bubbles', cursive;
+        background-color: transparent; 
+        overflow: hidden; 
+      }
+      
+      /* Light mode overrides (toggle body.light-mode via JS) */
+      body.light-mode {
+        --color-base: #f0f4ff;
+        --color-board: #e8edf5;
+        --color-panel: #dce4f0;
+        --color-text: #0f1a0d;
+        --color-accent: #4a90d9;
+        --color-dim: rgba(0, 0, 0, 0.64);
+      }
+      
+      /* The "Boil" Animation - Jitter effect for boxes */
+      @keyframes static-jitter {
+        0% { transform: translate(0, 0); }
+        25% { transform: translate(0.5px, 0.5px); }
+        50% { transform: translate(-0.5px, -0.5px); }
+        75% { transform: translate(-0.5px, 0.5px); }
+        100% { transform: translate(0, 0); }
+      }
+
+      .animate-boil {
+        animation: static-jitter 0.25s infinite steps(2);
+      }
+      
+      /* --- SQUIGGLY TEXT ANIMATION --- */
+      @keyframes squiggly-anim {
+        0% { filter: url('#squiggly-0'); }
+        25% { filter: url('#squiggly-1'); }
+        50% { filter: url('#squiggly-2'); }
+        75% { filter: url('#squiggly-3'); }
+        100% { filter: url('#squiggly-4'); }
+      }
+
+      .squiggly-text {
+        animation: squiggly-anim 0.3s linear infinite;
+        font-weight: 700; 
+      }
+
+      /* Rough Notation styles usually need a bit of z-index love */
+      .rough-annotation {
+        z-index: -1;
+      }
+
+      /* Handwritten menu typography without moving the controls.
+         UI chrome stays still; hand-drawn animation belongs to chat art. */
+      .handwritten-menu {
+        font-family: 'Mansalva', cursive;
+        font-size: 1.1em;
+        letter-spacing: 0.01em;
+        word-spacing: 0.02em;
+        text-rendering: geometricPrecision;
+        /* Keep interactive UI stationary; chat art supplies the hand-drawn motion. */
+      }
+
+      /* Handwritten chat typography */
+      .handwritten-username {
+        font-family: 'Mansalva', 'Fuzzy Bubbles', cursive;
+        font-size: 1.5em;
+        letter-spacing: 0.02em;
+        transform: rotate(-0.6deg);
+        display: inline-block;
+        text-shadow: 0.45px 0.45px 0 rgba(0, 0, 0, 0.12);
+        animation: pen-tilt 3.8s ease-in-out infinite;
+      }
+
+      .handwritten-content {
+        font-family: var(--chat-font, 'Mansalva', cursive);
+        font-size: 1.35em;
+        letter-spacing: 0.01em;
+        word-spacing: 0.02em;
+        display: inline;
+        text-rendering: geometricPrecision;
+        animation: pen-jitter 2.9s steps(4, end) infinite;
+        filter: url('#squiggly-0');
+      }
+
+      @keyframes pen-jitter {
+        0%, 100% { transform: translate(0, 0) rotate(0deg); filter: url('#squiggly-0'); }
+        25% { transform: translate(0.2px, -0.1px) rotate(-0.15deg); filter: url('#squiggly-1'); }
+        50% { transform: translate(-0.25px, 0.15px) rotate(0.15deg); filter: url('#squiggly-2'); }
+        75% { transform: translate(0.12px, 0.18px) rotate(-0.1deg); filter: url('#squiggly-3'); }
+      }
+
+      @keyframes pen-tilt {
+        0%, 100% { transform: rotate(-0.6deg) translateY(0); }
+        50% { transform: rotate(0.4deg) translateY(-0.25px); }
+      }
+
+      /* Marker-style text highlight used in chat messages */
+      .message-highlight {
+        display: inline;
+        position: relative;
+        z-index: 0;
+        padding: 0 0.2em;
+        font-family: 'Mansalva', cursive;
+        font-weight: 600;
+        line-height: inherit;
+      }
+
+      .message-highlight::before {
+        content: '';
+        position: absolute;
+        left: -0.14em;
+        right: -0.14em;
+        top: 56%;
+        bottom: 0.08em;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 246, 110, 0) 0%,
+          rgba(255, 246, 110, 0.42) 14%,
+          rgba(255, 243, 77, 0.62) 58%,
+          rgba(255, 236, 23, 0.6) 100%
+        );
+        border-radius: 0.35em 0.28em 0.33em 0.29em;
+        transform: skewX(-7deg) rotate(-0.55deg) scaleX(0);
+        transform-origin: left center;
+        opacity: 0.94;
+        z-index: -1;
+        animation: marker-swipe 0.55s ease-out forwards, marker-flicker 1.8s ease-in-out infinite;
+      }
+
+      .message-highlight::after {
+        content: '';
+        position: absolute;
+        left: -0.24em;
+        right: -0.2em;
+        top: 60%;
+        bottom: 0;
+        opacity: 0.32;
+        border-radius: 0.42em 0.29em 0.38em 0.32em;
+        background: repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.26) 0,
+          rgba(255, 255, 255, 0.26) 7px,
+          rgba(255, 234, 0, 0.15) 7px,
+          rgba(255, 234, 0, 0.15) 14px
+        );
+        z-index: -1;
+        pointer-events: none;
+      }
+
+      @keyframes marker-swipe {
+        from { transform: skewX(-7deg) rotate(-0.55deg) scaleX(0.08); }
+        to { transform: skewX(-7deg) rotate(-0.55deg) scaleX(1); }
+      }
+
+      @keyframes marker-flicker {
+        0%, 100% { opacity: 0.9; }
+        50% { opacity: 1; }
+      }
+
+      /* Message content with text wrapping support */
+      .message-content {
+        display: inline;
+        line-height: inherit;
+      }
+
+      .message-content.whitespace-normal {
+        white-space: normal;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+      }
+
+      .message-content.whitespace-nowrap {
+        white-space: nowrap;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .handwritten-username,
+        .handwritten-content,
+        .message-highlight::before {
+          animation: none !important;
+        }
+
+        .handwritten-content {
+          filter: none !important;
+        }
+        
+        /* Motion-safe utility classes */
+        .motion-safe\:animate-boil {
+          animation: static-jitter 0.25s infinite steps(2);
+        }
+      }
+
+      /* Motion-reduce utility - disables animations when preference is set */
+      .motion-reduce\:animate-boil {
+        animation: none;
+      }
+      
+      .motion-reduce\:transition-transform {
+        transition: none;
+      }
+
+      ::-webkit-scrollbar {
+        width: 0px;
+        background: transparent;
+      }
+
+      .chat-screen {
+        position: relative;
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        padding: var(--gap-lg);
+        box-sizing: border-box;
+        background-color: transparent;
+      }
+
+      .chat-screen.chat-screen-live {
+        align-items: stretch;
+        justify-content: flex-end;
+        padding: 0;
+      }
+
+      .chat-board {
+        width: min(100%, 1100px);
+        display: flex;
+        flex-direction: column;
+        gap: var(--gap-md);
+        background: var(--color-board);
+        border-radius: var(--radius-soft);
+        padding: var(--gap-lg);
+        box-shadow: var(--shadow-board);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .chat-board.chat-board-live {
+        width: 100%;
+        max-width: none;
+        min-height: 100vh;
+        height: 100vh;
+        /* OBS overlay: newest messages stay at bottom, older ones clip
+           above the viewport instead of becoming a scrollable history. */
+        justify-content: flex-end;
+        gap: var(--gap-sm);
+        padding: var(--gap-lg);
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+
+      /* All chat modes are clipped overlay canvases, never scrollback. */
+      .chat-board.chat-board-live.chat-board-horizontal {
+        overflow: hidden;
+      }
+
+      .chat-message-viewport {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: flex-end;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .chat-board.chat-board-live > .chat-message-viewport > .message-stack {
+        flex-shrink: 0;
+        min-width: 0;
+      }
+
+      .message-stack {
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        justify-content: flex-end;
+        gap: var(--gap-md);
+        pointer-events: none;
+      }
+
+      .message-stack.horizontal-gap {
+        flex-direction: row;
+        gap: var(--gap-lg);
+        flex-wrap: nowrap;
+      }
+
+      .message-stack.flow-mode {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: var(--gap-sm);
+        flex-wrap: wrap;
+      }
+
+      .username-row {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+      }
+
+      .sketchy-button:focus-visible,
+      .sketchy-button:focus {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 6px;
+      }
+
+      /* Enhanced focus-visible ring with theme integration */
+      .sketchy-focus-ring:focus-visible {
+        outline: 2px solid var(--color-accent, #8fd4ff);
+        outline-offset: 4px;
+      }
+
+      /* A few imperfect pencil passes while an emote is being traced. */
+      .sketch-emote-pending-art path {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+        stroke-dasharray: 140;
+        transform-origin: 18px 18px;
+        animation: sketch-emote-pencil 0.54s steps(3, end) infinite;
+      }
+      .sketch-emote-pending-art path:nth-child(2) {
+        opacity: 0.55;
+        stroke-width: 1.1;
+        animation-delay: -0.18s;
+      }
+      .sketch-emote-pending-art path:nth-child(3) {
+        opacity: 0.7;
+        stroke-width: 1.25;
+        animation-delay: -0.36s;
+      }
+      @keyframes sketch-emote-pencil {
+        0% { stroke-dashoffset: 42; transform: translate(-0.6px, 0.4px) rotate(-3deg); }
+        33% { stroke-dashoffset: 11; transform: translate(0.7px, -0.5px) rotate(2deg); }
+        67%, 100% { stroke-dashoffset: 0; transform: translate(-0.3px, 0.5px) rotate(-1deg); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .animate-boil,
+        .sketch-emote-pending-art path {
+          animation: none;
+          stroke-dashoffset: 0;
+        }
+        .squiggly-text,
+        .handwritten-content {
+          animation: none;
+        }
+      }
+    </style>
+</head>
+  <body>
+    <div id="root"></div>
+
+    <!-- Hidden SVG Filters for the Text Effect -->
+    <svg style="display: none;">
+      <defs>
+        <filter id="squiggly-0">
+          <feTurbulence baseFrequency="0.015" numOctaves="3" result="noise" seed="0"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" />
+        </filter>
+        <filter id="squiggly-1">
+          <feTurbulence baseFrequency="0.015" numOctaves="3" result="noise" seed="1"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" />
+        </filter>
+        <filter id="squiggly-2">
+          <feTurbulence baseFrequency="0.015" numOctaves="3" result="noise" seed="2"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" />
+        </filter>
+        <filter id="squiggly-3">
+          <feTurbulence baseFrequency="0.015" numOctaves="3" result="noise" seed="3"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" />
+        </filter>
+        <filter id="squiggly-4">
+          <feTurbulence baseFrequency="0.015" numOctaves="3" result="noise" seed="4"/>
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" />
+        </filter>
+      </defs>
+    </svg>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

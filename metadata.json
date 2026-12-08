@@ -1,0 +1,5 @@
+{
+  "name": "ScribbleChat Overlay",
+  "description": "A Twitch, Kick, and YouTube Live chat overlay with a hand-drawn aesthetic and Chatbus normalization.",
+  "requestFramePermissions": []
+}

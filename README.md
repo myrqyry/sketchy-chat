@@ -1,0 +1,126 @@
+# Sketchy Chat
+
+**A hand-drawn chat overlay for Twitch, Kick and YouTube Live.**
+
+Give your stream a chat box that looks like it came out of a sketchbook:
+imperfect ink lines, doodles, animated lettering and hand-drawn emotes instead
+of another generic chat widget.
+
+[Open Sketchy Chat](https://sketchy-chat.vercel.app/?settings=true) ·
+[Report an issue](https://github.com/myrqyry/sketchy-chat/issues)
+
+> **Public beta (v0.1.0).** The browser overlay is usable now. Provider
+> connections and embedded OBS browser behavior may vary; feedback is welcome.
+
+![Sketchy Chat settings and synthetic chat preview](docs/images/settings-preview.png)
+
+## Start streaming
+
+1. Open the hosted app and select your platform in **Basic → Channel Connection**.
+2. Enter a Twitch or Kick channel, or a YouTube Live video URL.
+3. Customize the layout, colors, ink, animations and annotations in settings.
+4. Apply your settings and use **Copy OBS URL**. Add that URL as a Browser Source
+   in OBS, set its dimensions and position it in your scene.
+5. Connect to chat and check the overlay before going live. Settings are saved in
+   the browser profile; configure and apply them in the OBS browser when needed.
+
+Twitch and Kick can connect without a login. Hosted YouTube Live requires a
+restricted YouTube Data API key configured by the deployment operator; local
+YouTube OAuth is also supported. No paid relay or external AI inference is
+required by the artwork renderer.
+
+## What makes it different
+
+- **Hand-drawn chat:** six layouts (Vertical, Horizontal, Flow, Danmaku, Bubble,
+  Comic), seven sketch presets, expressive shapes, speech tails and themes.
+- **Animated ink:** paper-inspired entrances and exits, frame-cycled ink boil,
+  smart highlights, underlines, and custom keyword/user/emote trigger rules.
+- **Sketchy emotes and badges:** independent vector ink controls, Noto-style
+  drawing, animated GIF/WebP artwork, and layered zero-width emotes.
+- **Third-party emotes:** BTTV, FFZ and 7TV, including live 7TV updates and paints.
+- **Local customization:** [local stickers](docs/LOCAL_STICKERS.md),
+  [SVG Lab](docs/SVG_ROUGH_LAB.md), saved presets and chat history export.
+
+### Animation performance
+
+Artwork is traced locally using WASM workers and the same ink renderer for still
+and animated images. Finished frames share lossless atlas textures. By default,
+**Optimize long animations** in Basic → Emotes & Badges halves retained source
+frames for emotes above 60 frames while keeping the original loop duration.
+Adjust the threshold (16–240) or disable it for full motion detail. Shorter
+emotes and badges are unaffected. Long animations show a scribble loader while
+conversion completes; generated artwork is cached.
+
+The app decodes full source animations within its safety bounds (2 MiB, 512px
+source dimensions and 4,096 frames). Unsupported or unreadable media can retain
+native animation instead of being frozen. After initial loading, cached artwork
+and the sample preview can be used offline; live chat needs a connection.
+
+## Run locally
+
+Requires Node.js 22 and pnpm 9.15.9 (see package.json).
+
+```bash
+git clone https://github.com/myrqyry/sketchy-chat.git
+cd sketchy-chat
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open http://localhost:3000. The settings editor includes synthetic preview
+artwork even without a channel connection.
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+pnpm preview
+```
+
+The production output is in `dist/`. The included Vercel configuration builds
+the app and exposes the restricted emote endpoint. Static-only hosting without
+that endpoint may not be able to vectorize media whose CDN blocks CORS.
+
+### Optional provider credentials
+
+No credentials are necessary for the anonymous Twitch fallback or Kick.
+Kick's hosted connector depends on publicly negotiated provider metadata;
+changes at the provider can affect availability.
+
+Copy `.env.example` to `.env.local` for optional configuration. Never commit
+a populated environment file.
+
+- Local YouTube: create a Google OAuth client with YouTube Data API read access;
+  register `http://localhost:3000/api/oauth/callback`, set
+  `SKETCHY_YOUTUBE_CLIENT_ID` and (if required) `SKETCHY_YOUTUBE_CLIENT_SECRET`,
+  then choose Sign in to YouTube in the local app. The refresh token stays in a
+  gitignored local account file. Hosted OAuth is intentionally disabled.
+- Hosted YouTube: `VITE_YOUTUBE_API_KEY` is embedded in client JavaScript.
+  Restrict it to the intended origin and YouTube Data API.
+- Local Twitch EventSub: optionally configure `VITE_TWITCH_ACCESS_TOKEN` with
+  `user:read:chat` and, if needed, `VITE_TWITCH_CLIENT_ID`.
+  These client variables are visible in the bundle; never deploy a personal
+  access token to a public site.
+
+## Contributing and reporting issues
+
+Please include the platform, browser or OBS version, steps to reproduce, and
+whether the issue occurs with sketchy emotes enabled. Avoid posting chat tokens,
+API keys, personal chat logs or account data. Real-browser artwork regression:
+`pnpm test:emote-motion` (Chromium and provider access required).
+Set `EMOTE_FULL_FRAMES=1` to test full-frame mode. The optional
+`pnpm test:gpu-ink` is a hardware benchmark, not a required GPU renderer.
+
+## License and credits
+
+Sketchy Chat is source-available under the [Elastic License 2.0](LICENSE).
+You can use, inspect, modify and redistribute it under the license terms;
+providing a competing hosted or managed service with substantial functionality
+is restricted. This is not an OSI-approved open-source license.
+
+Built with React, Rough.js, GSAP, VTracer, Rustorizer, and
+[Chatbus](https://github.com/myrqyry/chatbus). See [NOTICE](NOTICE) and
+[emoji attribution](public/emoji/README.md) for third-party terms.
+Not affiliated with Twitch, Kick, YouTube, 7TV, BTTV or FFZ.

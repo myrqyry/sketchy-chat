@@ -1,0 +1,20 @@
+Sketchy Chat
+Copyright (c) 2026 myrqyry
+
+Original Sketchy Chat source and the included SVG Roughifier source are
+distributed under the Elastic License 2.0 (ELv2). See LICENSE.
+The public source edition does not include private development history.
+
+Third-party components retain their respective licenses and notices:
+- Chatbus (ELv2): vendor/chatbus/LICENSE and vendor/chatbus/NOTICE.
+- Rustorizer (MIT): vendor/rustorizer/LICENSE and vendor/rustorizer/VENDORED.md.
+- Noto Emoji (Apache-2.0) and Twemoji artwork (CC BY 4.0):
+  public/emoji/README.md. Generated SVG assets retain their original artwork
+  licenses and attribution, including when redrawn or modified.
+- Dependencies installed from package registries retain their own licenses,
+  including GSAP's version-specific license. See package manifests and
+  upstream license terms; the project's license does not relicense them.
+
+Provider trademarks, emotes, badges and service content belong to their
+respective rights holders and are not covered by the project license.
+Sketchy Chat is independent of the streaming platforms it supports.

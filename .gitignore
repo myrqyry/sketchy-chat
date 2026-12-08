@@ -1,0 +1,84 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+package-lock.json
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+repomix-output.md
+test-animations.html
+safeship_report.txt
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+.tmp/
+.vercel
+.oauth-accounts.json
+.playwright-mcp/
+docs/superpowers/
+
+# Proactive Agent System (local state — do not commit)
+SESSION-STATE.md
+SOUL.md
+USER.md
+MEMORY.md
+HEARTBEAT.md
+TOOLS.md
+ONBOARDING.md
+memory/
+notes/
+
+# Inspection artifacts and reports
+*.png
+preview.png
+outline-fix*.png
+settings-snapshot.png
+OPTIMIZATION_SUMMARY.md
+safeship_report.txt
+test-animations.html
+
+# Understand-Anything knowledge graph (auto-generated)
+.ua/
+
+# React Doctor diagnostics
+react-doctor-report.json
+.react-doctor/
+# Local agent task plans (do not track)
+/plans/
+
+superpowers/
+.superpowers/
+
+# Generated, locally served emoji SVG assets (regenerated from locked dev dependencies)
+/public/emoji/noto/
+/public/emoji/twemoji/
+
+# meristem:local-ignore:start
+.meristem/local/
+# meristem:local-ignore:end
+
+# Never include local configuration or internal development records in public source.
+.env
+.env.*
+!.env.example
+.meristem/
+AGENTS.md
+test-results/
+playwright-report/

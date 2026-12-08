@@ -1,0 +1,311 @@
+@import "tailwindcss";
+@import "./theme/theme.css";
+
+@theme {
+  --z-35: 35;
+  --z-45: 45;
+  --font-sketchy: 'Fuzzy Bubbles', cursive;
+  --font-handwritten: 'Mansalva', cursive;
+}
+
+/* FFZ emote modifiers live inside SketchyEmote's GSAP-owned outer shell.
+   Nested effect planes keep keyframe animations independent of flip transforms.
+   Source: https://api.frankerfacez.com/ (modifier_flags). */
+.ffz-fx-layer {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+}
+.ffz-fx-flip-x { transform: scaleX(-1); }
+.ffz-fx-flip-y { transform: scaleY(-1); }
+.ffz-fx-hyper-red { filter: sepia(1) saturate(8) hue-rotate(-45deg) contrast(1.5); }
+.ffz-fx-cursed { filter: grayscale(1) contrast(2.3) brightness(.78); }
+.ffz-fx-rainbow { animation: sketchy-ffz-rainbow 2.5s linear infinite; }
+.ffz-fx-hyper-shake { animation: sketchy-ffz-shake .085s steps(2, end) infinite; }
+.ffz-fx-jam { animation: sketchy-ffz-jam .5s ease-in-out infinite; }
+.ffz-fx-bounce { animation: sketchy-ffz-bounce 1.15s ease-in-out infinite; }
+@keyframes sketchy-ffz-rainbow {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+@keyframes sketchy-ffz-shake {
+  0% { transform: translate(-1.5px, 1px) rotate(-2deg); }
+  50% { transform: translate(1.5px, -1px) rotate(2deg); }
+  100% { transform: translate(-1.5px, 1px) rotate(-2deg); }
+}
+@keyframes sketchy-ffz-jam {
+  0%, 100% { transform: rotate(-12deg) translateY(2px); }
+  50% { transform: rotate(12deg) translateY(-2px); }
+}
+@keyframes sketchy-ffz-bounce {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(1.1, .7); }
+  50% { transform: scale(-1, 1); }
+  75% { transform: scale(-1.1, .7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ffz-fx-rainbow, .ffz-fx-hyper-shake, .ffz-fx-jam, .ffz-fx-bounce {
+    animation: none !important;
+  }
+}
+
+/* BetterTTV effects. Nested animation planes avoid collisions with FFZ and GSAP.
+   Mechanisms based on night/betterttv/src/modules/chat/style.css. */
+.bttv-fx-layer { display: block; position: relative; width: 100%; height: 100%; transform-origin: center center; }
+.bttv-fx-rotate-left { transform: rotate(-90deg); }
+.bttv-fx-rotate-right { transform: rotate(90deg); }
+.bttv-fx-cursed { filter: grayscale(1) brightness(.7) contrast(2.5); }
+.bttv-fx-party { animation: sketchy-bttv-party 1.5s linear infinite; }
+.bttv-fx-shake { animation: sketchy-bttv-shake .5s steps(10, end) infinite; }
+@keyframes sketchy-bttv-party { 0% { filter: sepia(.5) hue-rotate(0deg) saturate(2.5); } 100% { filter: sepia(.5) hue-rotate(360deg) saturate(2.5); } }
+@keyframes sketchy-bttv-shake { 0%, 100% { transform: translate(0, 1px); } 20% { transform: translate(1px, -2px); } 40% { transform: translate(0, -1px); } 60% { transform: translate(-1px, -1px); } 80% { transform: translate(2px, 1px); } }
+@media (prefers-reduced-motion: reduce) { .bttv-fx-party, .bttv-fx-shake { animation: none !important; } }
+
+/* Editing is a workspace, not a fixed modal covering live messages. Chat and
+   settings are siblings and use the same viewport. The overlay-only view
+   remains unchanged when settings are closed (including OBS ?settings=false). */
+.chat-screen.chat-screen-editing {
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 34vw, 440px);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  gap: 0;
+  overflow: clip;
+  overscroll-behavior: none;
+}
+.chat-screen-editing .chat-board.chat-preview {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  overscroll-behavior: none;
+  background: var(--color-board);
+  border: 0;
+  border-radius: 0;
+}
+/* Horizontal preview remains a clipped OBS surface too. */
+.chat-screen-editing .chat-board.chat-preview.chat-board-horizontal {
+  overflow-x: hidden;
+}
+.chat-screen-editing .settings-sidebar {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid rgba(180, 170, 200, 0.3);
+  background: var(--color-board);
+}
+.chat-screen-editing .settings-sidebar > div {
+  height: 100%;
+  min-height: 0;
+  overflow: clip;
+  padding: 10px;
+  align-items: stretch;
+}
+.chat-screen-editing .settings-sidebar .handwritten-menu {
+  max-height: calc(100dvh - 28px);
+}
+/* The middle pane alone owns settings scrolling; do not chain wheel/touch
+   scroll to the chat preview or change layout width as bars appear. */
+.chat-screen-editing .settings-sidebar .handwritten-menu > .overflow-y-auto {
+  min-width: 0;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 767px) {
+  .chat-screen.chat-screen-editing {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(120px, 30dvh) minmax(0, 1fr);
+  }
+  .chat-screen-editing .chat-board.chat-preview {
+    padding: 8px;
+  }
+  .chat-screen-editing .settings-sidebar {
+    border-left: 0;
+    border-top: 1px solid rgba(180, 170, 200, 0.3);
+  }
+  .chat-screen-editing .settings-sidebar .handwritten-menu {
+    max-height: calc(70dvh - 28px);
+  }
+}
+
+.chat-screen-editing .chat-preview-sample {
+  max-width: min(460px, 100%);
+  min-width: 0;
+  align-self: flex-end;
+  pointer-events: none;
+}
+.chat-preview-sample-label {
+  margin: 0 0 6px;
+  color: rgba(220, 210, 235, 0.75);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  text-align: right;
+}
+
+/* Settings-only sketch vocabulary. The streamed chat and user-selected
+   message font remain independent of editor typography. */
+.sketch-settings-panel {
+  --settings-display-font: 'Fuzzy Bubbles', 'Mansalva', cursive;
+  /* Editor layout tokens, independent of the selected message/OBS theme. */
+  --settings-section-gap: 1.5rem;
+  --settings-control-gap: 1rem;
+  --settings-control-min-width: 16rem;
+  --settings-pattern-gap: 0.5rem;
+  --settings-ink-label-width: 5.5rem;
+  --settings-ink-value-width: 2.5rem;
+  --settings-ink-row-gap: 0.5rem;
+}
+.sketch-ink-slider {
+  display: grid;
+  grid-template-columns: minmax(var(--settings-ink-label-width), 0.7fr) minmax(5rem, 1.5fr) var(--settings-ink-value-width);
+  gap: var(--settings-ink-row-gap);
+  align-items: center;
+  min-height: 2.25rem;
+}
+.sketch-style-layout {
+  gap: var(--settings-section-gap);
+}
+.sketch-style-control-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--settings-control-min-width)), 1fr));
+  gap: var(--settings-control-gap);
+}
+.sketch-style-pattern-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--settings-pattern-gap);
+}
+@container (min-width: 560px) {
+  .sketch-style-pattern-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.sketch-panel-title,
+.sketch-panel-heading,
+.sketch-panel-tab {
+  font-family: var(--settings-display-font);
+  font-style: normal;
+  font-synthesis: weight;
+  text-shadow: none;
+}
+.sketch-panel-title {
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+}
+.sketch-panel-heading {
+  letter-spacing: 0.025em;
+  line-height: 1.25;
+}
+.sketch-panel-tab {
+  font-size: 0.85rem;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  line-height: 1.15;
+  padding-bottom: 9px;
+}
+.sketch-panel-tab > span svg {
+  transform: rotate(-5deg);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sketch-panel-tab::after,
+.sketch-panel-header::after,
+.sketch-panel-section-rule::after {
+  content: '';
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  background-color: currentColor;
+  clip-path: polygon(0 35%, 15% 24%, 32% 42%, 57% 19%, 80% 38%, 100% 27%, 100% 67%, 77% 72%, 51% 56%, 24% 78%, 0 65%);
+}
+.sketch-panel-tab::after {
+  bottom: 0;
+  left: 2px;
+  right: 2px;
+  height: 6px;
+  opacity: 0;
+}
+.sketch-panel-tab[aria-current="page"]::after { opacity: 0.95; }
+.sketch-panel-header { position: relative; }
+.sketch-panel-header::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  opacity: 0.85;
+}
+.sketch-panel-section-rule { position: relative; }
+.sketch-panel-section-rule::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  opacity: 0.16;
+}
+.sketch-theme-trigger {
+  color: inherit;
+  min-height: 34px;
+  min-width: 36px;
+  border-bottom: 1px dashed currentColor;
+  border-radius: 0.4rem 0.2rem 0.45rem 0.3rem;
+  opacity: 0.85;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+.sketch-theme-trigger:hover,
+.sketch-theme-trigger[aria-expanded="true"] { opacity: 1; transform: rotate(-2deg); }
+.sketch-theme-trigger svg { stroke: currentColor; }
+/* The scrollbar is part of the sketch surface, not the browser's glossy UI. */
+.sketch-settings-scroll::-webkit-scrollbar { width: 10px; }
+.sketch-settings-scroll::-webkit-scrollbar-track { background: transparent; }
+.sketch-settings-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px 5px 2px 4px;
+  border: 2px solid transparent;
+  background: repeating-linear-gradient(
+    -35deg,
+    var(--color-primary) 0 2px,
+    var(--color-surface) 2px 4px
+  ) padding-box;
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+/* Standards scrollbar-color overrides ::-webkit-scrollbar on modern Chrome.
+   Limit this fallback to Firefox so Chromium keeps the ink-textured thumb. */
+@supports (-moz-appearance: none) {
+  .sketch-settings-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary) transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sketch-theme-trigger { transition: none; }
+  .sketch-theme-trigger:hover { transform: none; }
+}
+
+
+/* Six compact settings tabs, in two balanced rows of three. */
+.sketch-tab-nav-compact {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.sketch-tab-nav-compact > .sketch-panel-tab {
+  grid-column: span 2;
+  justify-content: center;
+}
+
+/* Premium Effects now use the same ink controls as the rest of Settings.
+   Keep only inspector-scoped typography; the controls draw their own borders. */
+.sketchy-premium-controls {
+  color: var(--color-on-surface, inherit);
+}
+.sketchy-premium-controls > div { min-width: 0; }
+.sketchy-premium-controls .ml-8 { margin-left: 1.25rem; }
