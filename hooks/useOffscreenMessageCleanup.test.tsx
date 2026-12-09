@@ -12,10 +12,11 @@ const disconnect = vi.fn();
 const Example: React.FC<{
   ids?: string[];
   enabled?: boolean;
+  edge?: 'top'|'left';
   onCull: (ids: string[]) => void;
-}> = ({ ids = ['old', 'new'], enabled = true, onCull }) => {
+}> = ({ ids = ['old', 'new'], enabled = true, edge = 'top', onCull }) => {
   const boardRef = useRef<HTMLDivElement>(null);
-  useOffscreenMessageCleanup({ boardRef, activeIds: ids, enabled, onCull });
+  useOffscreenMessageCleanup({ boardRef, activeIds: ids, enabled, edge, onCull });
   return <div ref={boardRef}>
     <div className="message-stack">
       <div data-message-id="old">old</div>
@@ -81,6 +82,21 @@ describe('offscreen message cleanup', () => {
     const view = render(<Example onCull={onCull} />);
     expect(options?.rootMargin).toBe('32px 0px 0px 0px');
     fire(view.container.querySelector('[data-message-id="old"]')!, 10, 40);
+    expect(onCull).toHaveBeenCalledWith(['old']);
+  });
+
+  it('culls only fully departed horizontal messages, not messages on the right',()=>{
+    const onCull=vi.fn();
+    const view=render(<Example edge="left" onCull={onCull}/>);
+    const target=view.container.querySelector('[data-message-id="old"]')!;
+    const horizontal=(left:number,right:number)=>act(()=>report?.([{
+      target,isIntersecting:false,boundingClientRect:{left,right},rootBounds:{left:100,right:800},
+    } as IntersectionObserverEntry]));
+    expect(options?.rootMargin).toBe('0px 0px 0px 32px');
+    horizontal(810,900);
+    horizontal(80,120);
+    expect(onCull).not.toHaveBeenCalled();
+    horizontal(10,90);
     expect(onCull).toHaveBeenCalledWith(['old']);
   });
 

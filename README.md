@@ -43,6 +43,32 @@ required by the artwork renderer.
 - **Local customization:** [local stickers](docs/LOCAL_STICKERS.md),
   [SVG Lab](docs/SVG_ROUGH_LAB.md), saved presets and chat history export.
 
+### Choose a chat mode
+
+Select a layout in **Basic → Chat Mode**. Each mode fits the actual browser
+source rather than the size of the entire browser window.
+
+| Mode | Behavior |
+| --- | --- |
+| Vertical | Bottom-anchored stack; older messages leave the top edge. |
+| Horizontal | Bottom-aligned ticker; older messages leave the left edge. |
+| Flow | Messages wrap into rows within the available width. |
+| Danmaku | Messages travel right to left in measured lanes, waiting for a clear entrance instead of overlapping. |
+| Bubble | Stacked speech bubbles with room for their left-hand tails. |
+| Comic | Tilted comic panels with bottom speech tails; the tilt remains through entry and exit effects. |
+
+Stacked modes automatically retire fully departed messages. Danmaku adapts
+to message dimensions and the source size; the existing message limit bounds
+queued traffic. The settings preview stays stationary in Danmaku mode, and
+reduced-motion preferences replace travel with timed stationary messages.
+Exceptionally short sources may clip oversized messages vertically.
+
+The same user-colored and 7TV-painted outlines apply across all six layouts.
+For compact OBS sources, the configured message width is constrained to the
+available viewport. The layouts have been regression-tested in Chromium
+at 760×420 and 320×300, including mode changes and message expiration.
+OBS's embedded browser has not been independently verified.
+
 ### Animation performance
 
 Artwork is traced locally using WASM workers and the same ink renderer for still
@@ -120,7 +146,9 @@ Please include the platform, browser or OBS version, steps to reproduce, and
 whether the issue occurs with sketchy emotes enabled. Avoid posting chat tokens,
 API keys, personal chat logs or account data. Real-browser artwork regression:
 `pnpm test:emote-motion` (Chromium and provider access required).
-Set `EMOTE_FULL_FRAMES=1` to test full-frame mode. Run `pnpm test:paint-bubbles` for the painted-outline browser regression. The optional
+Set `EMOTE_FULL_FRAMES=1` to test full-frame mode. Run
+`pnpm test:paint-bubbles` for painted outlines and `pnpm test:chat-modes`
+for the six-mode layout, lane, expiry and narrow-source regression. The optional
 `pnpm test:gpu-ink` is a hardware benchmark, not a required GPU renderer.
 
 ## License and credits

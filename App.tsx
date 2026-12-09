@@ -306,15 +306,14 @@ const App: React.FC = () => {
   }, [messages]);
 
   const chatBoardRef = useRef<HTMLDivElement>(null);
+  const messageViewportRef = useRef<HTMLDivElement>(null);
   const activeMessageIds = useMemo(() => messages.map(message => message.id), [messages]);
   // An OBS overlay is not scrollback. Cull offscreen entries without
   // introducing wheel/touch scrolling or a "jump to latest" affordance.
-  const ephemeralOverlay = connected && !settingsOpen &&
-    (visualSettings.chatMode === 'vertical' ||
-     visualSettings.chatMode === 'bubble' ||
-     visualSettings.chatMode === 'comic');
+  const ephemeralOverlay = connected && !settingsOpen && visualSettings.chatMode !== 'danmaku';
   useOffscreenMessageCleanup({
-    boardRef: chatBoardRef,
+    boardRef: messageViewportRef,
+    edge: visualSettings.chatMode === 'horizontal' ? 'left' : 'top',
     activeIds: activeMessageIds,
     enabled: ephemeralOverlay,
     onCull: cullOffscreenMessages,
@@ -425,7 +424,9 @@ const App: React.FC = () => {
 
           {/* === MESSAGE LIST === */}
           <div
+            ref={messageViewportRef}
             className="chat-message-viewport"
+            data-chat-mode={visualSettings.chatMode}
             data-exit-edge={exitEdgeFade.edge}
             style={{
               maskImage: exitEdgeFade.maskImage || undefined,
@@ -457,6 +458,7 @@ const App: React.FC = () => {
                     renderConfig={renderConfig}
                     hideAfter={0}
                     chatMode={visualSettings.chatMode}
+                    preview
                   />
                 </div>
               )}

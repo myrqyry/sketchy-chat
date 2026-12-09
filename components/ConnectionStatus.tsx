@@ -81,7 +81,7 @@ export const ConnectionStatus = memo<{
     : undefined;
 
   return (
-    <div ref={containerRef} className={`fixed top-4 left-4 z-50 px-4 py-2 font-bold text-xl transition-opacity transition-colors relative ${color}`}>
+    <div ref={containerRef} className={`absolute top-4 left-4 z-50 max-w-[calc(100%-2rem)] px-4 py-2 font-bold text-xl transition-opacity transition-colors ${color}`}>
       <svg
         ref={svgRef}
         className="absolute inset-0 w-full h-full pointer-events-none"

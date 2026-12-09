@@ -28,7 +28,7 @@ function Fixture(){
       return <section key={label} data-proof={label} style={{minHeight:150,position:'relative',padding:12,background:'#eeeeee'}}>
         <p style={{marginBottom:12}}>{label}</p>
         <ChatMessageItem message={message} badgesMap={{}} renderConfig={{...config,sevenTVPaintsEnabled:paints}}
-          hideAfter={0} chatMode={mode}/>
+          hideAfter={0} chatMode={mode} preview/>
       </section>;
     }))}
   </main>;

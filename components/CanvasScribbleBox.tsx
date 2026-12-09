@@ -235,9 +235,9 @@ const CanvasScribbleBox: React.FC<ScribbleBoxProps> = memo(({
 
   const outerStyle = useMemo<React.CSSProperties>(() => {
     const s: React.CSSProperties = {};
-    if (maxWidth) s.maxWidth = `${String(maxWidth)}px`;
+    if (maxWidth) s.maxWidth = `min(100%, ${String(maxWidth)}px)`;
     else s.maxWidth = '100%';
-    if (minWidth) s.minWidth = `${String(minWidth)}px`;
+    if (minWidth) s.minWidth = `min(100%, ${String(minWidth)}px)`;
     return s;
   }, [maxWidth, minWidth]);
 

@@ -250,6 +250,7 @@
       }
 
       .chat-board {
+        position: relative;
         width: min(100%, 1100px);
         display: flex;
         flex-direction: column;
@@ -285,6 +286,8 @@
       }
 
       .chat-message-viewport {
+        position: relative;
+        container-type: inline-size;
         flex: 1 1 auto;
         min-width: 0;
         min-height: 0;
@@ -319,10 +322,22 @@
       }
 
       .message-stack.flow-mode {
+        width: 100%;
         flex-direction: row;
         justify-content: flex-start;
         gap: var(--gap-sm);
         flex-wrap: wrap;
+      }
+
+      .chat-message-viewport .chat-message {
+        max-width: 100cqw;
+        min-width: 0;
+      }
+      .chat-message-viewport .danmaku-message {
+        box-sizing: border-box;
+      }
+      .chat-message-viewport .danmaku-message[data-danmaku-clipped] {
+        overflow: hidden;
       }
 
       .username-row {

@@ -39,6 +39,7 @@ import { getThemeColors } from '../utils/colors';
 import { useSketchyImages } from '../hooks/useSketchyImages';
 import { fitSketchyDimensions } from '../utils/sketchyImage';
 import { seededRandom } from '../utils/seededRandom';
+import { startDanmaku } from '../utils/danmakuLayout';
 import { resolveBadgeInk } from '../utils/imageInkLink';
 import { animateDeletion } from '../utils/deletionAnimation';
 import { CHAT_FONTS, normalizeChatFont } from '../constants/chatFonts';
@@ -57,6 +58,7 @@ interface Props {
   hideAfter?: number;
   triggerRules?: TriggerRule[];
   chatMode?: ChatMode;
+  preview?: boolean;
 }
 
 const toRoughAnnotationType = (effect: string): RoughAnnotationType | null => {
@@ -378,6 +380,7 @@ const ChatMessageItem: React.FC<Props> = ({
   hideAfter, 
   triggerRules, 
   chatMode,
+  preview = false,
 }) => {
    const {
     roughness,
@@ -554,32 +557,32 @@ const ChatMessageItem: React.FC<Props> = ({
   // Chat mode layout styles
   const modeStyles = useMemo(() => {
     switch (chatMode) {
-      case 'danmaku': {
-        const lanes = 12;
-        const lane = Math.floor(seededRandom(message.id + 'lane') * lanes);
+      case 'danmaku':
         return {
-          container: {
+          container: preview ? {} : {
             position: 'absolute' as const,
-            top: `${String((lane / lanes) * 80 + 5)}%`,
-            left: '100%',
-            whiteSpace: 'nowrap' as const,
-            zIndex: 10
+            top: 0,
+            left: 0,
+            width: 'max-content',
+            maxWidth: '100%',
+            maxHeight: 'calc(100% - 8px)',
+            translate: 'var(--danmaku-x, 100cqw) var(--danmaku-y, 0px)',
+            visibility: 'var(--danmaku-visibility, hidden)' as React.CSSProperties['visibility'],
+            zIndex: 10,
           },
-          wrapper: 'danmaku-message'
+          wrapper: preview ? 'danmaku-preview' : 'danmaku-message'
         };
-      }
-      
+
       case 'bubble':
         return {
-          container: {},
+          container: {paddingLeft:24},
           wrapper: 'bubble-message'
         };
       
       case 'comic': {
-        const rotation = (seededRandom(message.id + 'rot') - 0.5) * 6;
         return {
           container: {
-            transform: `rotate(${String(rotation)}deg)`,
+            paddingBottom: 28,
           },
           wrapper: 'comic-message'
         };
@@ -601,7 +604,7 @@ const ChatMessageItem: React.FC<Props> = ({
           container: {
             display: 'inline-block',
             verticalAlign: 'top',
-            maxWidth: flowMaxWidth,
+            maxWidth: flowMaxWidth === undefined ? '100%' : `min(100%, ${flowMaxWidth})`,
           },
           wrapper: 'flow-message'
         };
@@ -613,13 +616,14 @@ const ChatMessageItem: React.FC<Props> = ({
           wrapper: 'vertical-message'
         };
     }
-  }, [chatMode, message.id, maxWidth]);
+  }, [chatMode, message.id, maxWidth, preview]);
 
   // Main animation effect using useGSAP for automatic cleanup and context
   useGSAP(() => {
     if (!containerRef.current) return;
     const container = containerRef.current;
 
+    let stopFlight: (()=>void)|undefined;
     let entryTween: gsap.core.Tween | gsap.core.Timeline | null = null;
     let exitDelay: gsap.core.Tween | null = null;
 
@@ -652,7 +656,11 @@ const ChatMessageItem: React.FC<Props> = ({
     };
 
     // 1. Entry and exit are mutually exclusive for a retained message.
-    if (message.deletionStyle) {
+    if (preview && chatMode === 'danmaku') {
+      gsap.set(container,{autoAlpha:1});
+    } else if (chatMode === 'danmaku' && (retiring || message.deletionStyle) && container.dataset.danmakuState === 'waiting') {
+      onExpireRef.current?.(message.id);
+    } else if (message.deletionStyle) {
       // Mask is visible in the same frame as moderation. Only the short
       // transform remains before the visual is finally unmounted.
       if (reducedMotion) onExpireRef.current?.(message.id);
@@ -663,13 +671,7 @@ const ChatMessageItem: React.FC<Props> = ({
     } else if (retiring) {
       startExit();
     } else if (chatMode === 'danmaku') {
-      const duration = 8 + seededRandom(message.id + 'dur') * 4;
-      entryTween = gsap.to(container, {
-        x: -(window.innerWidth + (container.offsetWidth || 400)),
-        duration: duration / animationSpeed,
-        ease: "none",
-        onComplete: () => onExpireRef.current?.(message.id)
-      });
+      stopFlight=startDanmaku(container,animationSpeed,()=>onExpireRef.current?.(message.id));
     } else {
       if (gsap.effects.sketchyEntry) {
         entryTween = gsap.effects.sketchyEntry(container, {
@@ -690,6 +692,7 @@ const ChatMessageItem: React.FC<Props> = ({
     }
 
     return () => {
+      stopFlight?.();
       entryTween?.kill();
       exitDelay?.kill();
       exitTimeline?.kill();
@@ -697,7 +700,7 @@ const ChatMessageItem: React.FC<Props> = ({
     };
   }, {
     // Message entry/exit is a lifecycle, not an editor preview animation.
-    dependencies: [message.id, message.deletionStyle, retiring, chatMode],
+    dependencies: [message.id, message.deletionStyle, retiring, chatMode, preview],
     scope: containerRef,
     revertOnUpdate: true,
   });
@@ -1089,14 +1092,7 @@ const ChatMessageItem: React.FC<Props> = ({
     </div>
   );
 
-  return (
-    <div 
-      ref={containerRef} 
-      className={containerClasses} 
-      style={{ ...modeStyles.container, ...(message.deletionStyle ? { position: 'relative' as const } : {}) }}
-      data-message-id={message.id}
-    >
-      {chatMode === 'danmaku' ? (
+  const messageArtwork = chatMode === 'danmaku' ? (
         <CanvasScribbleBox
           roughness={roughness}
           bowing={bowing}
@@ -1179,7 +1175,19 @@ const ChatMessageItem: React.FC<Props> = ({
         >
           {scribbleBoxContent}
         </ScribbleBox>
-      )}
+      );
+
+  return (
+    <div
+      ref={containerRef}
+      className={containerClasses}
+      style={{ ...modeStyles.container, ...(message.deletionStyle && chatMode !== 'danmaku' ? { position: 'relative' as const } : {}) }}
+      data-message-id={message.id}
+    >
+      {chatMode === 'comic' ? <div data-comic-panel
+        style={{rotate: `${String((seededRandom(message.id + 'rot') - 0.5) * 6)}deg`, transformOrigin: 'center'}}>
+        {messageArtwork}
+      </div> : messageArtwork}
       {message.deletionStyle && (
         <div
           data-delete-mask

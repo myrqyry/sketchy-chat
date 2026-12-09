@@ -16,7 +16,8 @@
     "test:gpu-ink": "node scripts/check-gpu-ink.mjs",
     "postinstall": "node scripts/setup-vtracer-wasm.cjs",
     "build:pages": "node scripts/generate-noto-emoji.mjs && vite build --mode pages",
-    "test:paint-bubbles": "node scripts/check-paint-bubbles.mjs"
+    "test:paint-bubbles": "node scripts/check-paint-bubbles.mjs",
+    "test:chat-modes": "node scripts/check-chat-modes.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -1161,7 +1161,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
     };
 
     if (minWidth !== undefined) {
-      styles.minWidth = `${String(minWidth)}px`;
+      styles.minWidth = `min(100%, ${String(minWidth)}px)`;
     }
     if (maxHeight !== undefined) {
       styles.maxHeight = `${String(maxHeight)}px`;
@@ -1176,7 +1176,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
   const outerStyle = useMemo<React.CSSProperties>(() => {
     const s: React.CSSProperties = {};
     if (maxWidth !== undefined && Number.isFinite(maxWidth)) {
-      s.maxWidth = `${String(maxWidth)}px`;
+      s.maxWidth = `min(100%, ${String(maxWidth)}px)`;
     } else {
       s.maxWidth = '100%';
     }
