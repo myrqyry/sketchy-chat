@@ -63,7 +63,7 @@ export default tseslint.config(
   },
   {
     // These diagnostics execute DOM callbacks in a separate browser.
-    files: ['scripts/check-decorative-motion.mjs', 'scripts/check-local-sticker.mjs', 'scripts/check-emote-motion.mjs', 'scripts/check-gpu-ink.mjs'],
+    files: ['scripts/check-decorative-motion.mjs', 'scripts/check-local-sticker.mjs', 'scripts/check-emote-motion.mjs', 'scripts/check-gpu-ink.mjs', 'scripts/check-paint-bubbles.mjs'],
     languageOptions: {
       globals: { document: 'readonly', window: 'readonly', getComputedStyle: 'readonly' },
     },

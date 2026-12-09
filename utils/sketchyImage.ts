@@ -131,7 +131,7 @@ const fetchReadableEmote = async (url:string, range?:string):Promise<Response> =
   }
   // Only the allowlisted endpoint can be used as the fallback. It does not
   // receive caller cookies or the upstream URL as an unrestricted fetch target.
-  return fetch(proxy,{...init,mode:'same-origin',signal:assetFetchSignal()});
+  return fetch(proxy,{...init,mode:proxy.startsWith('/')?'same-origin':'cors',credentials:'omit',signal:assetFetchSignal()});
 };
 
 /** Exact byte identity, not a lossy hash. Bounded chunk lengths avoid

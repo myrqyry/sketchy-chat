@@ -4,7 +4,6 @@ import gsap from 'gsap';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage, MessageRenderConfig } from '../types';
 import { DEFAULT_SETTINGS } from './SettingsPanel/constants';
-import { getThemeColors } from '../utils/colors';
 import ChatMessageItem from './ChatMessageItem';
 import { parseMessage } from '../utils/chatParser';
 import type { ParsedMessageNode } from '../types';
@@ -74,10 +73,7 @@ describe('ChatMessageItem capacity retirement animation',()=>{
     />);
     const box = view.container.querySelector<HTMLElement>('[data-box-renderer="'+renderer+'"]')!;
     expect(box.getAttribute('data-box-outline-color')).toMatch(/^#[0-9a-f]{6}$/i);
-    const actualInk = getThemeColors('#6750a4', {
-      useUserColorBoxes: true, userAccentColor: '#ef512a', username: 'someone',
-    }).strokeColor;
-    expect(box.getAttribute('data-box-outline-color')).toBe(actualInk);
+    expect(box.getAttribute('data-box-outline-color')).toBe('#ef512a');
     expect(box.getAttribute('data-box-paint-layers')).toBe('2');
     view.rerender(<ChatMessageItem
       message={{...msg, color:'#ef512a', sevenTVPaint}}

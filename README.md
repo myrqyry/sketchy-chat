@@ -6,7 +6,8 @@ Give your stream a chat box that looks like it came out of a sketchbook:
 imperfect ink lines, doodles, animated lettering and hand-drawn emotes instead
 of another generic chat widget.
 
-[Open Sketchy Chat](https://sketchy-chat.vercel.app/?settings=true) ·
+[Open Sketchy Chat on GitHub Pages](https://myrqyry.github.io/sketchy-chat/?settings=true) ·
+[Alternative Vercel host](https://sketchy-chat.vercel.app/?settings=true) ·
 [Report an issue](https://github.com/myrqyry/sketchy-chat/issues)
 
 > **Public beta (v0.1.0).** The browser overlay is usable now. Provider
@@ -33,6 +34,7 @@ required by the artwork renderer.
 
 - **Hand-drawn chat:** six layouts (Vertical, Horizontal, Flow, Danmaku, Bubble,
   Comic), seven sketch presets, expressive shapes, speech tails and themes.
+- **Painted outlines:** a blurred 7TV name-paint background wash with sharp, full-color paint on the hand-drawn outline, including speech tails. User Colors uses the resolved chat accent.
 - **Animated ink:** paper-inspired entrances and exits, frame-cycled ink boil,
   smart highlights, underlines, and custom keyword/user/emote trigger rules.
 - **Sketchy emotes and badges:** independent vector ink controls, Noto-style
@@ -80,8 +82,16 @@ pnpm preview
 ```
 
 The production output is in `dist/`. The included Vercel configuration builds
-the app and exposes the restricted emote endpoint. Static-only hosting without
-that endpoint may not be able to vectorize media whose CDN blocks CORS.
+the app and exposes the restricted emote endpoint. GitHub Pages builds use
+`pnpm build:pages` with the `/sketchy-chat/` base, and the Pages workflow
+deploys `dist/` on pushes to main. The static app tries provider CDNs directly,
+then uses the existing allowlisted Vercel image endpoint when CORS blocks
+pixel access. The local relay and OAuth server are not hosted by Pages.
+For YouTube on Pages, set the optional repository variable
+`PUBLIC_YOUTUBE_API_KEY` to an appropriately origin/API-restricted public
+client key. Do not set a private token or client secret in this variable.
+Without this configuration, YouTube requires the alternative configured host
+or local OAuth.
 
 ### Optional provider credentials
 
@@ -110,7 +120,7 @@ Please include the platform, browser or OBS version, steps to reproduce, and
 whether the issue occurs with sketchy emotes enabled. Avoid posting chat tokens,
 API keys, personal chat logs or account data. Real-browser artwork regression:
 `pnpm test:emote-motion` (Chromium and provider access required).
-Set `EMOTE_FULL_FRAMES=1` to test full-frame mode. The optional
+Set `EMOTE_FULL_FRAMES=1` to test full-frame mode. Run `pnpm test:paint-bubbles` for the painted-outline browser regression. The optional
 `pnpm test:gpu-ink` is a hardware benchmark, not a required GPU renderer.
 
 ## License and credits

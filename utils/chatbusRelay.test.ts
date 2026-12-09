@@ -2,6 +2,15 @@ import {describe,it,expect,vi} from 'vitest';
 import {getLocalChatbusRelayStatus} from './chatbusRelay';
 
 describe('local Chatbus relay capability',()=>{
+  it('skips same-origin relay probes on static Pages',async()=>{
+    vi.stubEnv('MODE','pages');
+    try{
+      const fetcher=vi.fn();
+      await expect(getLocalChatbusRelayStatus(fetcher)).resolves.toEqual({available:false,protocol:1,platforms:[]});
+      expect(fetcher).not.toHaveBeenCalled();
+    }finally{vi.unstubAllEnvs();}
+  });
+
   it('accepts the bounded same-origin status payload',async()=>{
     const fetcher=vi.fn(()=>Promise.resolve(new Response(JSON.stringify({available:true,protocol:1,platforms:['kick']}),{status:200})));
     await expect(getLocalChatbusRelayStatus(fetcher)).resolves.toEqual({available:true,protocol:1,platforms:['kick']});

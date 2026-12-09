@@ -20,7 +20,8 @@ function parseApprovedEmoteSource(input: string): URL | null {
 }
 
 const MAX_BYTES = 2 * 1024 * 1024;
-const ERROR_HEADERS = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const PAGES_CORS = {'Access-Control-Allow-Origin':'https://myrqyry.github.io'};
+const ERROR_HEADERS = {...PAGES_CORS,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const MIME = {
   png:'image/png', gif:'image/gif', jpeg:'image/jpeg', webp:'image/webp', avif:'image/avif',
 } as const;
@@ -93,6 +94,7 @@ export default {
     return new Response(all,{
       status:200,
       headers:{
+        ...PAGES_CORS,
         'Content-Type':detected,
         'Content-Length':String(received),
         'Cache-Control':'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',

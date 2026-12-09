@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useMemo, memo } from 'react';
+import React, { useRef, useId, useEffect, useState, useMemo, memo } from 'react';
 import rough from 'roughjs';
 import type { Options } from 'roughjs/bin/core';
 import { ScribbleBoxProps, FillStyle, MessageShape, getShapeContentInset } from '../types';
@@ -6,6 +6,7 @@ import { adjustBrightness, isDarkColor } from '../utils/colors';
 import { buildArcMessagePath, buildCloudMessagePath, buildEllipseMessagePath, buildGemMessagePath, buildRoundedMessagePath } from '../utils/messageShapeGeometry';
 import { buildContinuousMessageOutline } from '../utils/messageShapeOutline';
 import { BubblePaintSurface } from './BubblePaintSurface';
+import { applyOutlinePaint } from '../utils/paintOutline';
 
 const EMPTY_DASH: number[] = [];
 
@@ -80,6 +81,8 @@ const CanvasScribbleBox: React.FC<ScribbleBoxProps> = memo(({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inkCanvasRef = useRef<HTMLCanvasElement>(null);
+  const outlineSvgRef=useRef<SVGSVGElement>(null);
+  const paintId='sketchy-canvas-ink-'+useId().replace(/[^a-zA-Z0-9_-]/g,'');
   const outerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ w: 0, h: 0 });
 
@@ -217,11 +220,17 @@ const CanvasScribbleBox: React.FC<ScribbleBoxProps> = memo(({
         strokeWidth: outlineStrokeWidth,
         seed: frameSeed,
       }, messageShape, padding);
-    inkRc.draw(continuousOutline);
+    const outlineSvg=outlineSvgRef.current;
+    if(hasPaint && paint && outlineSvg){
+      const outline=rough.svg(outlineSvg).draw(continuousOutline);
+      outline.setAttribute('data-role','outline');
+      outlineSvg.replaceChildren(outline);
+      applyOutlinePaint(outline,paint,paintId,dimensions.w,dimensions.h,outlineColor);
+    }else inkRc.draw(continuousOutline);
   }, [
     dimensions, roughOptions, backgroundColor, strokeColor, fillColor,
     backdropOpacity, messageShape, padding, seed, fillStyle, outlineColor,
-    strokeWidth, paint,
+    strokeWidth, paint, paintId,
   ]);
 
   const outerStyle = useMemo<React.CSSProperties>(() => {
@@ -253,6 +262,10 @@ const CanvasScribbleBox: React.FC<ScribbleBoxProps> = memo(({
         className="absolute top-0 left-0 w-full h-full pointer-events-none z-0"
         style={{width: dimensions.w, height: dimensions.h}}
       />}
+      {!!paint?.layers.length && <svg ref={outlineSvgRef}
+        viewBox={`0 0 ${String(dimensions.w)} ${String(dimensions.h)}`}
+        className="absolute top-0 left-0 w-full h-full pointer-events-none z-0"
+        style={{width:dimensions.w,height:dimensions.h,overflow:'visible'}} aria-hidden="true"/>}
       <div
         className="relative z-10"
         style={{

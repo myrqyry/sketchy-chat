@@ -34,6 +34,9 @@ describe('whole-message 7TV paint surface', () => {
     expect(layers[2].style.backgroundImage).toContain('https://cdn.7tv.app');
     expect(clipped.style.backgroundColor).toBe('rgb(170, 187, 204)');
     expect(clipped.style.pointerEvents).toBe('none');
+    const wash=clipped.querySelector<HTMLElement>('[data-bubble-paint-wash]');
+    expect(wash?.style.filter).toContain('blur(');
+    expect(Number(wash?.style.opacity)).toBeLessThan(1);
   });
 
   it('does not render a paint plane for missing layers or zero dimensions', () => {

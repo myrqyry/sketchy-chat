@@ -17,9 +17,10 @@ export function parseApprovedEmoteSource(input: string): URL | null {
   if (url.search.length > 160 || /[\r\n]/.test(url.search)) return null;
   return url;
 }
-/** Use the same restricted endpoint on the current origin. */
+/** Static Pages reuses the restricted public endpoint, never a generic proxy. */
 export function getEmoteProxyUrl(input: string): string | null {
   if (typeof window === 'undefined' || !window.location) return null;
   const url = parseApprovedEmoteSource(input);
-  return url ? '/api/emote?url=' + encodeURIComponent(url.href) : null;
+  const endpoint = import.meta.env.MODE === 'pages' ? 'https://sketchy-chat.vercel.app/api/emote' : '/api/emote';
+  return url ? endpoint + '?url=' + encodeURIComponent(url.href) : null;
 }

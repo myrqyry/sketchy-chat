@@ -18,8 +18,8 @@ export const emojiAssetKey = (emoji: string): string => Array.from(emoji, char =
 export function emojiToNotoSvgUrl(emoji: string): string | null {
   if (!POSSIBLE_EMOJI.test(emoji)) return null;
   const key = emojiAssetKey(emoji);
-  if (Object.hasOwn(notoCharacters, key)) return `/emoji/noto/${key}.svg`;
-  if (twemojiFallbacks.has(key)) return `/emoji/twemoji/${key}.svg`;
+  if (Object.hasOwn(notoCharacters, key)) return `${import.meta.env.BASE_URL}emoji/noto/${key}.svg`;
+  if (twemojiFallbacks.has(key)) return `${import.meta.env.BASE_URL}emoji/twemoji/${key}.svg`;
   return null;
 }
 

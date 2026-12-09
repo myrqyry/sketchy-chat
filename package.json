@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "test:emote-motion": "node scripts/check-emote-motion.mjs",
     "test:gpu-ink": "node scripts/check-gpu-ink.mjs",
-    "postinstall": "node scripts/setup-vtracer-wasm.cjs"
+    "postinstall": "node scripts/setup-vtracer-wasm.cjs",
+    "build:pages": "node scripts/generate-noto-emoji.mjs && vite build --mode pages",
+    "test:paint-bubbles": "node scripts/check-paint-bubbles.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

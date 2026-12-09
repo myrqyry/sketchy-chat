@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseMessage } from './chatParser';
 import { emojiToNotoSvgUrl } from './notoEmoji';
 
 const parse = (text: string) => parseMessage(text, null, {}, 'channel', []);
 
 describe('Unicode emoji on the emote rough rendering path', () => {
+  it('resolves emoji assets under the Pages project base',()=>{
+    vi.stubEnv('BASE_URL','/sketchy-chat/');
+    try{expect(emojiToNotoSvgUrl('😀')).toBe('/sketchy-chat/emoji/noto/1f600.svg');}
+    finally{vi.unstubAllEnvs();}
+  });
+
   it('maps ordinary emoji to Noto SVG emote nodes without losing neighboring text', () => {
     expect(parse('hi😀there 😄')).toEqual([
       { type: 'text', content: 'hi', annotation: undefined },

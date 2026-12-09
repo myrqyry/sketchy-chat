@@ -1,7 +1,7 @@
 import {describe,expect,it,vi,afterEach} from 'vitest';
 import {getEmoteProxyUrl,parseApprovedEmoteSource} from './emoteSource';
 describe('emote proxy URL safety',()=>{
-  afterEach(()=>vi.unstubAllGlobals());
+  afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
   it.each([
     'https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0',
     'https://static-cdn.jtvnw.net/badges/v1/123/2',
@@ -21,6 +21,12 @@ describe('emote proxy URL safety',()=>{
     'https://cdn.betterttv.net/emote/abc%2Fprivate/2x',
     'https://cdn.7tv.app/emote/%2e%2e/secret',
   ])('rejects unsafe sources %s',url=>{ expect(parseApprovedEmoteSource(url)).toBeNull(); });
+  it('uses the existing restricted Vercel endpoint in the Pages build',()=>{
+    vi.stubEnv('MODE','pages');
+    const source='https://cdn.betterttv.net/emote/abcdef/2x.gif';
+    expect(getEmoteProxyUrl(source)).toBe('https://sketchy-chat.vercel.app/api/emote?url='+encodeURIComponent(source));
+    expect(getEmoteProxyUrl('https://example.com/private')).toBeNull();
+  });
   it('uses the same restricted endpoint in local and hosted previews',()=>{
     vi.stubGlobal('window',{location:{hostname:'sketchy-chat.vercel.app'}});
     const original='https://cdn.betterttv.net/emote/abcdef/2x.gif';

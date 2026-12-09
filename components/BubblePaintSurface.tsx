@@ -15,8 +15,9 @@ interface BubblePaintSurfaceProps {
 /**
  * Full-silhouette 7TV composition. The provider's layered CSS paint stays in
  * CSS (gradients/images are not rasterized to a single solid color). The
- * canonical path masks each layer, while the Rough.js outline is drawn above
- * this plane. No user text, pointer events, or badge graphics are clipped.
+ * canonical path clips a softened paint wash, while the original Rough.js
+ * geometry carries the sharp paint on the outline above this plane.
+ * No user text, pointer events, or badge graphics are clipped.
  */
 export const BubblePaintSurface = memo(function BubblePaintSurface({
   paint, width, height, shape, padding, seed, backgroundColor,
@@ -36,7 +37,8 @@ export const BubblePaintSurface = memo(function BubblePaintSurface({
         clipPath, WebkitClipPath: clipPath,
         backgroundColor, isolation: 'isolate',
       }}>
-        {paint.layers.map((layer, index) => (
+        <div data-bubble-paint-wash style={{position:'absolute',inset:0,filter:'blur(12px)',opacity:0.55}}>
+          {paint.layers.map((layer, index) => (
           <div key={index} data-bubble-paint-layer={index} style={{
             position: 'absolute', inset: 0, pointerEvents: 'none',
             opacity: layer.opacity,
@@ -44,7 +46,8 @@ export const BubblePaintSurface = memo(function BubblePaintSurface({
               ? { backgroundImage: layer.backgroundImage, backgroundSize: '100% 100%' }
               : { backgroundColor: layer.color }),
           }} />
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );

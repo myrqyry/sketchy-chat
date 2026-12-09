@@ -26,7 +26,9 @@ function getVtracerWasmPath(): string | null {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const base = mode === 'pages' ? '/sketchy-chat/' : '/';
   return {
+  base,
   server: {
     port: 3000,
     host: '0.0.0.0',
@@ -76,8 +78,8 @@ export default defineConfig(({ mode }) => {
         theme_color: '#0f1a0d',
         background_color: '#0f1a0d',
         display: 'standalone',
-        scope: '/',
-        start_url: '/',
+        scope: base,
+        start_url: base,
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -95,7 +97,7 @@ export default defineConfig(({ mode }) => {
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin
-              && /^\/emoji\/(?:noto|twemoji)\/[a-f0-9-]+\.svg$/i.test(url.pathname),
+              && /^\/(?:sketchy-chat\/)?emoji\/(?:noto|twemoji)\/[a-f0-9-]+\.svg$/i.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'local-emoji-svg', expiration: { maxEntries: 512, maxAgeSeconds: 2592000 } },
           },

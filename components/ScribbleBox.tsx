@@ -15,7 +15,7 @@
  * - Entry/exit animations
  */
 
-import React, { useRef, useReducer, useMemo, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useRef, useId, useReducer, useMemo, useEffect, useLayoutEffect, useState } from 'react';
 import rough from 'roughjs';
 import type { Drawable, Options } from 'roughjs/bin/core';
 import type { RoughGenerator } from 'roughjs/bin/generator';
@@ -37,6 +37,7 @@ import { adjustBrightness, isDarkColor } from '../utils/colors';
 import { buildArcMessagePath, buildCloudMessagePath, buildEllipseMessagePath, buildGemMessagePath, buildRoundedMessagePath } from '../utils/messageShapeGeometry';
 import { buildContinuousMessageOutline, buildMessageShapePath } from '../utils/messageShapeOutline';
 import { BubblePaintSurface } from './BubblePaintSurface';
+import { applyOutlinePaint } from '../utils/paintOutline';
 import {
   drawGlowFilter,
   drawGradientFill,
@@ -335,7 +336,13 @@ const applyColorsToFrame = (
       g.querySelectorAll('path').forEach((p) => { p.setAttribute('fill', colors.strokeColor); });
     } else if (role === 'base' || role === 'tail') {
       if (g.getAttribute('data-gradient') !== 'true') {
-        g.querySelectorAll('path').forEach((p) => { p.setAttribute('fill', colors.messageFill); });
+        g.querySelectorAll('path').forEach((p) => {
+          if (role === 'tail') {
+            if (p.closest('[data-role="outline"]')) return;
+            if (p.getAttribute('stroke') !== 'none') p.setAttribute('stroke', colors.messageFill);
+            else p.setAttribute('fill', colors.messageFill);
+          } else p.setAttribute('fill', colors.messageFill);
+        });
       }
     } else if (role === 'shadow') {
       g.querySelectorAll('path').forEach((p) => { p.setAttribute('fill', '#000000'); });
@@ -467,6 +474,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
   const decorativeCleanupRef = useRef<Array<() => void>>([]);
   const premiumAnimsRef = useRef<Array<{ kill: () => void } | (() => void)>>([]);
   const revealKeyRef = useRef<string>('');
+  const paintId='sketchy-ink-'+useId().replace(/[^a-zA-Z0-9_-]/g,'');
   const geometryKeyRef = useRef<string>('');
   const dimensionsRef = useRef({ w: 0, h: 0 });
   const isDrawingRef = useRef(false);
@@ -834,8 +842,15 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
           ];
         }
         
-        const tail = rc.curve(tailPoints, { ...frameOptions, fill: fillColor || backgroundColor });
-        tail.setAttribute('data-role', 'tail');
+        const tailDrawable = gen.curve(tailPoints, { ...frameOptions, stroke: outlineColor, fill: fillColor || backgroundColor });
+        const tail = drawRoleDrawable(rc, tailDrawable, 'tail');
+        const tailOutline = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        tailOutline.setAttribute('data-role', 'outline');
+        const paths = Array.from(tail.children);
+        tailDrawable.sets.forEach((set, index) => {
+          if (set.type === 'path' && paths[index]) tailOutline.appendChild(paths[index]);
+        });
+        if (tailOutline.childNodes.length > 0) tail.appendChild(tailOutline);
         g.appendChild(tail);
       }
 
@@ -1115,6 +1130,11 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
       const frames = Array.from(svg.querySelectorAll<SVGGElement>('g[data-frame]'));
       frames.forEach((f) => { applyColorsToFrame(f, { outlineColor, strokeColor, messageFill }); });
     }
+    if(paint?.layers.length){
+      Array.from(svg.querySelectorAll<SVGGElement>('[data-role="outline"]')).forEach((outline,index)=>{
+        applyOutlinePaint(outline,paint,paintId+'-'+String(index),dims.w,dims.h,outlineColor);
+      });
+    }
     } finally {
       isDrawingRef.current = false;
     }
@@ -1123,7 +1143,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
     animationSpeed, variationIntensity, doodles, doodleStyle, doodleDensity,
     showShadow, shadowIntensity, showTail, tailPosition, padding, seed,
     strokeColor, messageShape, drawKey, dimensions,
-    outlineColor, premium, !!paint?.layers.length,
+    outlineColor, premium, paint, paintId,
     strokeLineDashKey, fillLineDashKey,
     strokeWidth, roughness, bowing,
     disableMultiStroke, disableMultiStrokeFill, preserveVertices,

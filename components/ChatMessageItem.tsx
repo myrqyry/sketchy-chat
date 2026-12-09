@@ -481,7 +481,7 @@ const ChatMessageItem: React.FC<Props> = ({
   }, [fillStyle, message.id]);
 
   // Theme-based colors
-  const { backgroundColor, strokeColor, textColor } = useMemo(() => {
+  const { backgroundColor, strokeColor, textColor, accentColor } = useMemo(() => {
     return getThemeColors(themeColor, {
       useUserColorBoxes: userColorMessageBoxes,
       userAccentColor: message.color,
@@ -1113,7 +1113,7 @@ const ChatMessageItem: React.FC<Props> = ({
           strokeLineDashOffset={strokeLineDashOffset}
           backgroundColor={backgroundColor}
           strokeColor={strokeColor}
-          outlineColorOverride={userColorMessageBoxes ? strokeColor : undefined}
+          outlineColorOverride={userColorMessageBoxes ? accentColor : undefined}
           paint={sevenTVPaintsEnabled ? message.sevenTVPaint : undefined}
           seed={messageSeed}
           messageShape={messageShape}
@@ -1148,7 +1148,7 @@ const ChatMessageItem: React.FC<Props> = ({
           strokeLineDashOffset={strokeLineDashOffset}
           backgroundColor={backgroundColor}
           strokeColor={strokeColor}
-          outlineColorOverride={userColorMessageBoxes ? strokeColor : undefined}
+          outlineColorOverride={userColorMessageBoxes ? accentColor : undefined}
           paint={sevenTVPaintsEnabled ? message.sevenTVPaint : undefined}
           animated={animateScribble}
           seed={messageSeed}
