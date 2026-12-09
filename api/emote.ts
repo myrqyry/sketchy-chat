@@ -10,11 +10,12 @@ const approved: Record<string, RegExp> = {
 };
 function parseApprovedEmoteSource(input: string): URL | null {
   if (input.length < 18 || input.length > 700 ||
-      /[\\\s#@]/.test(input) || /%2e|%2f|%5c|%00/i.test(input)) return null;
+      /[\\\s#@]/.test(input) || /%2e|%2f|%5c|%00/i.test(input) ||
+      /(?:^|\/)\.{1,2}(?:\/|\?|$)/.test(input.split('?')[0])) return null;
   let url: URL;
   try { url = new URL(input); } catch { return null; }
   if (url.protocol !== 'https:' || url.port || url.username || url.password ||
-      url.hash || !approved[url.hostname]?.test(url.pathname)) return null;
+      url.hash || !Object.hasOwn(approved, url.hostname) || !approved[url.hostname].test(url.pathname)) return null;
   if (url.search.length > 160 || /[\r\n]/.test(url.search)) return null;
   return url;
 }

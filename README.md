@@ -162,3 +162,7 @@ Built with React, Rough.js, GSAP, VTracer, Rustorizer, and
 [Chatbus](https://github.com/myrqyry/chatbus). See [NOTICE](NOTICE) and
 [emoji attribution](public/emoji/README.md) for third-party terms.
 Not affiliated with Twitch, Kick, YouTube, 7TV, BTTV or FFZ.
+
+### Shared emote image access
+
+Sketchy Chat uses the pinned Chatbus image URL policy for its CORS-readable image fallback. Local and hosted modes retain the same-origin endpoint; the Pages build uses the existing restricted Sketchy Chat service also available to Hitumote and Overlay Kit on the shared Pages origin. Direct provider access remains preferred.
