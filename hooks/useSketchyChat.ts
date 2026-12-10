@@ -1,3 +1,4 @@
+import {useLargeEmoteCommand} from './useLargeEmoteCommand';
 import { useState, useRef, useCallback, useEffect, type SetStateAction } from 'react';
 import {
   connectSevenTvLive,
@@ -50,6 +51,7 @@ export const useSketchyChat = (settings: AppSettings) => {
   const nextAlertId = useCallback(() => `alert-${String(++alertSeqRef.current)}`, []);
   const sessionGenRef = useRef(0);
   const [connected, setConnected] = useState(false);
+  const {largeEmote,acceptLargeEmote,clearLargeEmote,removeLargeEmoteWhere,markLargeEmoteReady}=useLargeEmoteCommand();
   const [messageState, setMessageState] = useState<MessageLifecycle<ChatMessage>>({
     active: [], retiring: [],
   });
@@ -65,7 +67,8 @@ export const useSketchyChat = (settings: AppSettings) => {
   }, []);
   const removeMessagesWhere = useCallback((matches: (message: ChatMessage) => boolean) => {
     setMessageState(previous => removeMatchingMessages(previous, matches));
-  }, []);
+    removeLargeEmoteWhere(matches);
+  }, [removeLargeEmoteWhere]);
   // Viewport cleanup removes only active entries. Retiring ones keep their
   // existing deletion/exit animations until their own callback finishes.
   const cullOffscreenMessages = useCallback((ids: string[]) => {
@@ -78,8 +81,10 @@ export const useSketchyChat = (settings: AppSettings) => {
   }, []);
   const clearAllMessages = useCallback(() => {
     setMessageState({ active: [], retiring: [] });
-  }, []);
+    clearLargeEmote();
+  }, [clearLargeEmote]);
   const deleteSingleMessage = useCallback((id: string) => {
+    removeLargeEmoteWhere(message=>message.id===id);
     const selection = settingsRef.current.deleteAnimation ?? 'mix';
     if (!settingsRef.current.animateScribble || selection === 'none' ||
       (typeof window.matchMedia === 'function' &&
@@ -94,7 +99,7 @@ export const useSketchyChat = (settings: AppSettings) => {
       previous, id, settingsRef.current.maxMessages,
       message => ({ ...message, deletionStyle: style }),
     ));
-  }, [removeMessagesWhere]);
+  }, [removeMessagesWhere,removeLargeEmoteWhere]);
 
   const [alert, setAlert] = useState<SystemEvent | null>(null);
   const [badges, setBadges] = useState<BadgeMap>({});
@@ -423,6 +428,7 @@ export const useSketchyChat = (settings: AppSettings) => {
 
       const appendMessage = (msg: ChatMessage, userId?: string, eventPlatform: ChatPlatform = 'twitch') => {
         const msgTagged = { ...msg, sessionGen: myGen };
+        if(acceptLargeEmote(msgTagged))return;
         // Current paint/badge enrichment is Twitch-ID based. Kick and YouTube
         // still retain their native Chatbus message fragments and role data.
         if (eventPlatform === 'twitch' && settingsRef.current.sevenTVPaintsEnabled && userId) {
@@ -863,6 +869,8 @@ export const useSketchyChat = (settings: AppSettings) => {
 
    return {
     connected,
+    largeEmote,
+    markLargeEmoteReady,
     messages,
     retiringMessages,
     clearMessages,

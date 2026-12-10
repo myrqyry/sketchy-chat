@@ -172,6 +172,24 @@ describe('useSketchyChat transport lifecycle', () => {
     unmount();
   });
 
+  it('routes parsed emote commands into a separate display and moderation removes them',async()=>{
+    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,channel:'streamer'}));
+    await act(async()=>{await result.current.handleConnect();});
+    const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+    const message={id:'big-command',platform:'twitch',channelName:'streamer',user:{platform:'twitch',id:'u1',username:'viewer'},
+      text:'!bigemote Kappa',fragments:[{type:'text',text:'!bigemote '},{type:'emote',text:'Kappa',
+        emote:{id:'25',code:'Kappa',url:'https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/3.0',provider:'twitch'},overlays:[],modifiers:[]}],timestamp:17};
+    act(()=>{void emit({type:'message',platform:'twitch',timestamp:17,message});});
+    expect(result.current.largeEmote?.emote.alt).toBe('Kappa');
+    expect(result.current.messages).toEqual([]);
+    act(()=>{void emit({type:'message',platform:'twitch',timestamp:18,message:{...message,id:'normal',text:'hello',fragments:[{type:'text',text:'hello'}]}});});
+    expect(result.current.messages.map(m=>m.id)).toEqual(['normal']);
+    act(()=>{void emit({type:'message-delete',platform:'twitch',timestamp:19,data:{messageId:'big-command'}});});
+    expect(result.current.largeEmote).toBeNull();
+    expect(result.current.messages.map(m=>m.id)).toEqual(['normal']);
+    unmount();
+  });
+
   it('keeps overflow messages visually retiring until their exit completes, without exceeding the active cap', async () => {
     const {result, unmount}=renderHook(()=>useSketchyChat({
       ...DEFAULT_SETTINGS, channel:'streamer', maxMessages:1,

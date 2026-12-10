@@ -31,11 +31,11 @@ describe('danmaku viewport clock',()=>{
     Object.defineProperty(board,'clientHeight',{value:100});
     document.body.append(board);
     const tick=(time:number)=>{const current=[...frames.values()];frames.clear();current.forEach(cb=>{cb(time);});};
-    const add=()=>{
+    const add=(onEnter?:()=>void,onExit?:()=>void)=>{
       const node=document.createElement('div');board.append(node);
       Object.defineProperty(node,'offsetWidth',{value:100});
       Object.defineProperty(node,'offsetHeight',{value:70});
-      const expire=vi.fn();const stop=startDanmaku(node,1,expire);
+      const expire=vi.fn();const stop=startDanmaku(node,1,expire,{onEnter,onExit});
       return {node,expire,stop};
     };
     return {frames,tick,add};
@@ -54,6 +54,16 @@ describe('danmaku viewport clock',()=>{
     tick(7000);expect(first.expire).toHaveBeenCalledOnce();
     expect(second.expire).not.toHaveBeenCalled();
     first.stop();second.stop();expect(frames.size).toBe(0);
+  });
+  it('starts visual effects only when entering the visible viewport and approaching departure',()=>{
+    const {tick,add}=fixture();
+    const enter=vi.fn(),exit=vi.fn();
+    const first=add(enter,exit),second=add(vi.fn(),vi.fn());
+    tick(0);expect(enter).not.toHaveBeenCalled();
+    tick(500);expect(enter).toHaveBeenCalledOnce();expect(exit).not.toHaveBeenCalled();
+    tick(5000);expect(exit).toHaveBeenCalledOnce();
+    tick(5500);expect(enter).toHaveBeenCalledOnce();expect(exit).toHaveBeenCalledOnce();
+    first.stop();second.stop();
   });
   it('holds reduced-motion messages still and expires them without a travel animation',()=>{
     const {tick,add,frames}=fixture(true);

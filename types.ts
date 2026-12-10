@@ -596,6 +596,7 @@ export interface ScribbleBoxProps {
 
   // Animation
   animated?: boolean;
+  deferReveal?: boolean;
   animationPreset?: AnimationPreset;
   boilIntensity?: number;
   boilFrequency?: number;

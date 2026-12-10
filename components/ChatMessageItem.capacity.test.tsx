@@ -58,7 +58,7 @@ describe('ChatMessageItem capacity retirement animation',()=>{
 
   it.each([
     ['vertical', 'svg'],
-    ['danmaku', 'canvas'],
+    ['danmaku', 'svg'],
   ] as const)('routes user-colored outlines and full bubble paint to %s renderer', (mode, renderer) => {
     const sevenTVPaint = {layers: [
       {color:'rgba(10, 20, 30, 1)',opacity:1},

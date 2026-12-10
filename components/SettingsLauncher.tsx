@@ -20,6 +20,7 @@ export const SettingsLauncher: React.FC<Props> = ({
   return (
     <div
       data-settings-launcher
+      data-settings-open={open?'true':'false'}
       className={open
         ? 'fixed top-3 right-3 z-50 pointer-events-auto sm:hidden'
         : 'fixed left-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:bottom-auto sm:left-auto sm:top-4 sm:right-4 z-40 pointer-events-auto'}

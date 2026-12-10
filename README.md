@@ -62,6 +62,16 @@ to message dimensions and the source size; the existing message limit bounds
 queued traffic. The settings preview stays stationary in Danmaku mode, and
 reduced-motion preferences replace travel with timed stationary messages.
 Exceptionally short sources may clip oversized messages vertically.
+Danmaku retains the same ink, doodles, paint, entrance and exit effects as
+other layouts; artwork effects start on visible arrival rather than while queued.
+
+Use `!bigemote Kappa` (or one available emote or local sticker) to show enlarged
+artwork in a separate region above chat without covering messages. One request
+is active at a time, with an eight-second global cooldown, six seconds of
+display after preparation, and a 30-second preparation cap. Clearing chat or
+moderation removes the display. Invalid commands remain ordinary messages.
+The closed Settings launcher hides when the pointer leaves the window on
+pointer-capable desktops; keyboard focus and touch remain supported.
 
 The same user-colored and 7TV-painted outlines apply across all six layouts.
 For compact OBS sources, the configured message width is constrained to the

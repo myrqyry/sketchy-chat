@@ -42,6 +42,9 @@ export const TriggersTab: React.FC<Props> = React.memo(({
   const themeColors = useThemeColors();
   return (
     <div className="space-y-6">
+      <PanelSection title="Chat commands">
+        <PanelText><strong>!bigemote Kappa</strong> — replace Kappa with one available emote or local sticker. Displays enlarged artwork in its own space above the chat for six seconds after preparation. One at a time, with a global cooldown.</PanelText>
+      </PanelSection>
       <LocalStickerPanel settings={settings} setSettings={setSettings} />
       <div className="grid grid-cols-1 @min-[720px]:grid-cols-12 gap-6">
         <div className="@min-[720px]:col-span-4 space-y-4">

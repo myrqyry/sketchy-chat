@@ -17,7 +17,11 @@ interface Flight {
   x:number;
   y:number;
   started:number|null;
+  entered:boolean;
+  exiting:boolean;
+  effects:FlightEffects;
 }
+interface FlightEffects {onEnter?:()=>void;onExit?:()=>void}
 interface Board {
   flights:Set<Flight>;
   frame:number|null;
@@ -38,7 +42,7 @@ function position(flight:Flight){
 /** A single clock per actual chat viewport. All moving messages share a
  * velocity, so a following message cannot catch the one ahead of it.
  * Wait offscreen for enough measured vertical space at the entrance. */
-export function startDanmaku(node:HTMLElement,speed:number,done:()=>void):()=>void{
+export function startDanmaku(node:HTMLElement,speed:number,done:()=>void,effects:FlightEffects={}):()=>void{
   const parent=node.closest<HTMLElement>('.chat-message-viewport');
   if(parent===null)return ()=>{ /* Standalone artwork has no flight viewport. */ };
   const viewport:HTMLElement=parent;
@@ -50,7 +54,7 @@ export function startDanmaku(node:HTMLElement,speed:number,done:()=>void):()=>vo
   const state=board;
   state.speed=Number.isFinite(speed)?Math.max(.1,speed):1;
   const reduced=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const flight:Flight={node,done,x:0,y:0,started:null};
+  const flight:Flight={node,done,x:0,y:0,started:null,entered:false,exiting:false,effects};
   state.flights.add(flight);
   node.style.setProperty('--danmaku-visibility','hidden');
   node.dataset.danmakuState='waiting';
@@ -101,7 +105,15 @@ export function startDanmaku(node:HTMLElement,speed:number,done:()=>void):()=>vo
       item.y=y+EDGE;item.started=now;
       active.push(entry);
     }
-    for(const {item} of active)position(item);
+    for(const {item,w} of active){
+      position(item);
+      if(!item.entered&&(reduced||item.x<width)){
+        item.entered=true;item.effects.onEnter?.();
+      }
+      if(!reduced&&item.entered&&!item.exiting&&item.x<=0&&item.x+w>0){
+        item.exiting=true;item.effects.onExit?.();
+      }
+    }
     for(const item of completed)item.done();
     if(state.flights.size===0)state.last=null;
     schedule();

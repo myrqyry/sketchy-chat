@@ -309,3 +309,27 @@
 }
 .sketchy-premium-controls > div { min-width: 0; }
 .sketchy-premium-controls .ml-8 { margin-left: 1.25rem; }
+
+/* Keep OBS output clean when the pointer leaves; touch and keyboard remain usable. */
+@media (hover: hover) and (pointer: fine) {
+  [data-settings-launcher][data-settings-open="false"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+  }
+  .chat-screen:hover [data-settings-launcher][data-settings-open="false"],
+  [data-settings-launcher][data-settings-open="false"]:has(:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Dedicated emote area above the chat: no overlap, no message row. */
+.large-emote-layer {
+  position:relative; flex:0 0 min(192px,40%); min-height:0; width:100%;
+  pointer-events:none; display:grid; place-items:center; overflow:hidden;
+}
+.large-emote-art {display:grid;place-items:center;animation:large-emote-in .28s ease-out both;}
+.large-emote-art img,.large-emote-art svg {max-width:100%;object-fit:contain;}
+@keyframes large-emote-in {from {opacity:0;scale:.8;}to {opacity:1;scale:1;}}
+@media (prefers-reduced-motion:reduce){.large-emote-art{animation:none;}}

@@ -26,7 +26,6 @@ import {
   type PremiumStyle,
 } from '../types';
 import ScribbleBox from './ScribbleBox';
-import CanvasScribbleBox from './CanvasScribbleBox';
 import SketchyUnderline from './SketchyUnderline';
 import SketchyEmote from './SketchyEmote';
 import { EmoteOverlayStack } from './EmoteOverlayStack';
@@ -102,7 +101,7 @@ const getNodeKey = (node: ParsedMessageNode, index: number): string => {
   }
 };
 
-const MessageContent: React.FC<MessageContentProps> = memo(({
+export const MessageContent: React.FC<MessageContentProps> = memo(({
   nodes,
   emoteSources,
   emoteLoading,
@@ -461,6 +460,8 @@ const ChatMessageItem: React.FC<Props> = ({
   const premiumStyle = globalPremiumStyle;
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const motionRef = useRef<HTMLDivElement>(null);
+  const [flightEntered,setFlightEntered]=useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const usernameRef = useRef<HTMLSpanElement>(null);
   const onExpireRef = useRef(onExpire);
@@ -622,7 +623,8 @@ const ChatMessageItem: React.FC<Props> = ({
   useGSAP(() => {
     if (!containerRef.current) return;
     const container = containerRef.current;
-
+    const artwork = motionRef.current ?? container;
+    const context = gsap.context(()=>{ /* Deferred flight effects belong to this lifecycle. */ });
     let stopFlight: (()=>void)|undefined;
     let entryTween: gsap.core.Tween | gsap.core.Timeline | null = null;
     let exitDelay: gsap.core.Tween | null = null;
@@ -632,67 +634,73 @@ const ChatMessageItem: React.FC<Props> = ({
     let exitStarted = false;
     const reducedMotion = typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const expireOnce = () => { if (!expired) { expired = true; onExpireRef.current?.(message.id); } };
+    let expired = false;
     const startExit = () => {
       if (exitStarted) return;
       exitStarted = true;
+      entryTween?.kill();
       // Unlike slowing the global GSAP clock, this also ensures the owning
       // React state is retired promptly when reduced motion is requested.
       if (reducedMotion) {
-        onExpireRef.current?.(message.id);
+        expireOnce();
       } else if (gsap.effects.sketchyExit) {
-        exitTimeline = gsap.effects.sketchyExit(container, {
+        exitTimeline = gsap.effects.sketchyExit(artwork, {
           preset: exitAnimation,
           speed: animationSpeed,
           themeColor,
           messageId: message.id,
-          onComplete: () => onExpireRef.current?.(message.id)
+          onComplete: expireOnce
         });
       } else {
         if (import.meta.env.DEV) {
           console.warn('[ChatMessageItem] sketchyExit GSAP effect not registered');
         }
-        onExpireRef.current?.(message.id);
+        expireOnce();
       }
     };
 
+    const startEntry = () => {
+      if (exitStarted) return;
+      if(chatMode==='danmaku'&&!preview)setFlightEntered(true);
+      if (gsap.effects.sketchyEntry) {
+        entryTween=gsap.effects.sketchyEntry(artwork,{
+          preset:entryAnimation,speed:animationSpeed,themeColor,messageId:message.id,
+        });
+      }
+      if (hideAfter != null && hideAfter > 0 && !preview) {
+        if (reducedMotion) exitTimeout=window.setTimeout(startExit,hideAfter);
+        else exitDelay=gsap.delayedCall(hideAfter/1000,startExit);
+      }
+    };
     // 1. Entry and exit are mutually exclusive for a retained message.
     if (preview && chatMode === 'danmaku') {
-      gsap.set(container,{autoAlpha:1});
+      startEntry();
     } else if (chatMode === 'danmaku' && (retiring || message.deletionStyle) && container.dataset.danmakuState === 'waiting') {
-      onExpireRef.current?.(message.id);
+      expireOnce();
     } else if (message.deletionStyle) {
       // Mask is visible in the same frame as moderation. Only the short
       // transform remains before the visual is finally unmounted.
-      if (reducedMotion) onExpireRef.current?.(message.id);
+      if (reducedMotion) expireOnce();
       else exitTimeline = animateDeletion(
-        container, message.deletionStyle, animationSpeed,
-        () => onExpireRef.current?.(message.id),
+        artwork, message.deletionStyle, animationSpeed,
+        expireOnce,
       );
     } else if (retiring) {
       startExit();
     } else if (chatMode === 'danmaku') {
-      stopFlight=startDanmaku(container,animationSpeed,()=>onExpireRef.current?.(message.id));
+      setFlightEntered(false);
+      stopFlight=startDanmaku(container,animationSpeed,expireOnce,{
+        onEnter:()=>context.add(startEntry),
+        onExit:()=>{if(exitAnimation!=='none')context.add(startExit);},
+      });
     } else {
-      if (gsap.effects.sketchyEntry) {
-        entryTween = gsap.effects.sketchyEntry(container, {
-          preset: entryAnimation,
-          speed: animationSpeed,
-          themeColor
-        });
-      } else if (import.meta.env.DEV) {
-        console.warn('[ChatMessageItem] sketchyEntry GSAP effect not registered');
-      }
-
-      if (hideAfter != null && hideAfter > 0) {
-        // Functional expiration must not be slowed by reduced-motion global
-        // timescale settings, which may stop GSAP delayedCalls for minutes.
-        if (reducedMotion) exitTimeout = window.setTimeout(startExit, hideAfter);
-        else exitDelay = gsap.delayedCall(hideAfter / 1000, startExit);
-      }
+      startEntry();
     }
 
     return () => {
       stopFlight?.();
+      context.revert();
       entryTween?.kill();
       exitDelay?.kill();
       exitTimeline?.kill();
@@ -710,6 +718,7 @@ const ChatMessageItem: React.FC<Props> = ({
   // message's entry animation, exit timer, or danmaku travel position.
   useGSAP(() => {
     if (!containerRef.current) return;
+    if(chatMode==='danmaku'&&!preview&&!flightEntered)return;
     // 2. Rough Notation annotations
     const annotations: ReturnType<typeof annotate>[] = [];
     
@@ -827,7 +836,7 @@ const ChatMessageItem: React.FC<Props> = ({
   }, {
     dependencies: [
       message.id, message.username, message.isMod, message.isSub, message.isEmoteOnly,
-      triggerRulesKey, strokeColor, annotationStagger, animationSpeed,
+      triggerRulesKey, strokeColor, annotationStagger, animationSpeed, chatMode, preview, flightEntered,
     ],
     scope: containerRef,
     revertOnUpdate: true,
@@ -1083,7 +1092,7 @@ const ChatMessageItem: React.FC<Props> = ({
               strokeColor={strokeColor}
               backgroundColor={backgroundColor}
               animationSpeed={animationSpeed}
-              animateScribble={animateScribble}
+              animateScribble={animateScribble&&(chatMode!=='danmaku'||preview||flightEntered)}
               shadowEnabled={shadowEnabled}
             />
           ) : message.content}
@@ -1092,42 +1101,7 @@ const ChatMessageItem: React.FC<Props> = ({
     </div>
   );
 
-  const messageArtwork = chatMode === 'danmaku' ? (
-        <CanvasScribbleBox
-          roughness={roughness}
-          bowing={bowing}
-          fillStyle={resolvedFillStyle}
-          hachureAngle={hachureAngle}
-          hachureGap={hachureGap}
-          strokeWidth={strokeWidth}
-          fillWeight={fillWeight}
-          fillShapeRoughnessGain={fillShapeRoughnessGain}
-          disableMultiStroke={disableMultiStroke}
-          disableMultiStrokeFill={disableMultiStrokeFill}
-          preserveVertices={preserveVertices}
-          strokeLineDash={strokeLineDash}
-          strokeLineDashOffset={strokeLineDashOffset}
-          backgroundColor={backgroundColor}
-          strokeColor={strokeColor}
-          outlineColorOverride={userColorMessageBoxes ? accentColor : undefined}
-          paint={sevenTVPaintsEnabled ? message.sevenTVPaint : undefined}
-          seed={messageSeed}
-          messageShape={messageShape}
-          padding={shapePadding}
-          maxWidth={resolvedMessageMaxWidth}
-          minWidth={resolvedMessageMinWidth}
-          curveStepCount={curveStepCount}
-          curveFitting={curveFitting}
-          fillLineDash={fillLineDash}
-          fillLineDashOffset={fillLineDashOffset}
-          simplification={simplification}
-          dashOffset={dashOffset}
-          dashGap={dashGap}
-          zigzagOffset={zigzagOffset}
-        >
-          {scribbleBoxContent}
-        </CanvasScribbleBox>
-      ) : (
+  const messageArtwork = (
         <ScribbleBox
           roughness={roughness}
           bowing={bowing}
@@ -1146,7 +1120,8 @@ const ChatMessageItem: React.FC<Props> = ({
           strokeColor={strokeColor}
           outlineColorOverride={userColorMessageBoxes ? accentColor : undefined}
           paint={sevenTVPaintsEnabled ? message.sevenTVPaint : undefined}
-          animated={animateScribble}
+          deferReveal={chatMode==='danmaku'&&!preview&&!flightEntered}
+          animated={animateScribble && (chatMode!=='danmaku' || preview || flightEntered)}
           seed={messageSeed}
           boilIntensity={boilIntensity}
           boilFrequency={boilFrequency}
@@ -1177,18 +1152,7 @@ const ChatMessageItem: React.FC<Props> = ({
         </ScribbleBox>
       );
 
-  return (
-    <div
-      ref={containerRef}
-      className={containerClasses}
-      style={{ ...modeStyles.container, ...(message.deletionStyle && chatMode !== 'danmaku' ? { position: 'relative' as const } : {}) }}
-      data-message-id={message.id}
-    >
-      {chatMode === 'comic' ? <div data-comic-panel
-        style={{rotate: `${String((seededRandom(message.id + 'rot') - 0.5) * 6)}deg`, transformOrigin: 'center'}}>
-        {messageArtwork}
-      </div> : messageArtwork}
-      {message.deletionStyle && (
+  const deletionMask = message.deletionStyle && (
         <div
           data-delete-mask
           aria-label="Message deleted"
@@ -1211,7 +1175,25 @@ const ChatMessageItem: React.FC<Props> = ({
             Deleted
           </span>
         </div>
-      )}
+      );
+
+  return (
+    <div
+      ref={containerRef}
+      className={containerClasses}
+      style={{ ...modeStyles.container, ...(message.deletionStyle && chatMode !== 'danmaku' ? { position: 'relative' as const } : {}) }}
+      data-message-id={message.id}
+    >
+      {chatMode === 'danmaku' ? <div ref={motionRef} data-danmaku-artwork className="relative">
+        {messageArtwork}
+        {deletionMask}
+      </div> : <>
+      {chatMode === 'comic' ? <div data-comic-panel
+        style={{rotate: `${String((seededRandom(message.id + 'rot') - 0.5) * 6)}deg`, transformOrigin: 'center'}}>
+        {messageArtwork}
+      </div> : messageArtwork}
+      {deletionMask}
+      </>}
     </div>
   );
 };

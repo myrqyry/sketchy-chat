@@ -71,6 +71,13 @@ describe('Sketchy message bubble lifecycle', () => {
     expect(getOutlineGeometry(secondView.container)).toEqual(firstGeometry);
   });
 
+  it('defers queued geometry reveal until lane entry',async()=>{
+    const view=render(<ScribbleBox minWidth={320} seed={42} animated={false} deferReveal>Queued</ScribbleBox>);
+    await waitFor(()=>expect(view.container.querySelector('[data-role="outline"]')).not.toBeNull());
+    expect(mocked.reveal).not.toHaveBeenCalled();
+    view.rerender(<ScribbleBox minWidth={320} seed={42} animated>Queued</ScribbleBox>);
+    await waitFor(()=>expect(mocked.reveal).toHaveBeenCalled());
+  });
   it('reveals a mounted message only once, not again when editor settings change', async () => {
     const original = gsap.effects.sketchyBoil;
     gsap.effects.sketchyBoil = makeBoil();

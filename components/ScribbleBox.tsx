@@ -433,6 +433,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
 
   // Animation
   animated = false,
+  deferReveal = false,
   animationPreset = 'paper-slide',
   boilIntensity = 3,
   boilFrequency = 0.5,
@@ -620,7 +621,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
       roughOptions.dashOffset, roughOptions.dashGap, roughOptions.zigzagOffset,
       variationIntensity, doodles, doodleStyle, doodleDensity,
       showShadow, shadowIntensity, showTail, tailPosition,
-      animated, boilIntensity, boilFrequency, animationSpeed, seed, !!paint?.layers.length,
+      animated, deferReveal, boilIntensity, boilFrequency, animationSpeed, seed, !!paint?.layers.length,
       strokeLineDashKey, fillLineDashKey
     ].join('|');
     const geometryChanged = geometryKeyRef.current !== geometryKey;
@@ -984,9 +985,9 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
     // === GSAP ANIMATIONS ===
     // Geometry may rebuild when settings or message dimensions change.
     // Such edits must not trigger another one-shot entry drawing.
-    const shouldReveal = animated && !hasDrawnOnceRef.current &&
+    const shouldReveal = animated && !deferReveal && !hasDrawnOnceRef.current &&
       !(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    hasDrawnOnceRef.current = true;
+    if(!deferReveal)hasDrawnOnceRef.current = true;
     const revealDuration = 0.6 / animationSpeed;
 
     if (shouldReveal) {
@@ -1139,7 +1140,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
       isDrawingRef.current = false;
     }
   }, [
-    roughOptions, backgroundColor, fillColor, animated, boilIntensity, boilFrequency,
+    roughOptions, backgroundColor, fillColor, animated, deferReveal, boilIntensity, boilFrequency,
     animationSpeed, variationIntensity, doodles, doodleStyle, doodleDensity,
     showShadow, shadowIntensity, showTail, tailPosition, padding, seed,
     strokeColor, messageShape, drawKey, dimensions,

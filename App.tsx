@@ -13,6 +13,7 @@ import React, { useState, useMemo, useCallback, useEffect, useLayoutEffect, useR
 import { AppSettings, ChatMessage, DIMENSION_PRESETS, MessageRenderConfig } from './types';
 import ChatMessageItem from './components/ChatMessageItem';
 import { SketchyButton } from './components/SketchyUI';
+import {LargeEmoteDisplay} from './components/LargeEmoteDisplay';
 import { SettingsLauncher } from './components/SettingsLauncher';
 import { useComputedTheme } from './hooks/useComputedTheme';
 import { useSketchyChat } from './hooks/useSketchyChat';
@@ -248,6 +249,8 @@ const App: React.FC = () => {
 
   const {
     connected,
+    largeEmote,
+    markLargeEmoteReady,
     messages,
     retiringMessages,
     clearMessages,
@@ -422,6 +425,7 @@ const App: React.FC = () => {
             onClose={handleCloseSettings}
           />
 
+          {largeEmote&&<LargeEmoteDisplay key={largeEmote.message.id} request={largeEmote} config={renderConfig} onReady={markLargeEmoteReady}/>}
           {/* === MESSAGE LIST === */}
           <div
             ref={messageViewportRef}
