@@ -385,3 +385,53 @@ describe('useSketchyChat transport lifecycle', () => {
   });
 
 });
+
+describe('local Streamer.bot selection',()=>{
+  beforeEach(()=>{
+    vi.clearAllMocks();
+    vi.stubEnv('VITE_TWITCH_ACCESS_TOKEN','test-token');
+    vi.stubEnv('VITE_YOUTUBE_API_KEY','');
+    vi.stubGlobal('requestAnimationFrame',(callback:FrameRequestCallback)=>setTimeout(callback,0));
+    vi.stubGlobal('cancelAnimationFrame',clearTimeout);
+    getViewerBadges.mockResolvedValue([]);
+    getYouTubeLocalAccessToken.mockResolvedValue(null);
+    connectSevenTvLive.mockResolvedValue({close:sevenTvClose,candidates:()=>[],personalEmotes:()=>({})});
+    resolveTwitchUserId.mockResolvedValue('1234');
+    connectChatbusRelay.mockImplementation(options=>{options.onStateChange('connected');return Promise.resolve({close:eventSubClose});});
+  });
+  afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();useSettingsStore.getState().actions.replaceSettings({...DEFAULT_SETTINGS});});
+  it.each([
+    ['twitch','streamer','streamer'],
+    ['youtube','AbCdEfGhI12','AbCdEfGhI12'],
+  ] as const)('uses the exact advertised %s room without a second provider transport',async(platform,target,selected)=>{
+    getLocalChatbusRelayStatus.mockResolvedValue({available:true,protocol:1,platforms:['kick',platform],streamerbotRoom:{platform,target}});
+    const settings={...DEFAULT_SETTINGS,platform,channel:selected,youtubeVideoId:selected};
+    useSettingsStore.getState().actions.replaceSettings(settings);
+    const {result,unmount}=renderHook(()=>useSketchyChat(settings));
+    try{
+      await act(async()=>{await result.current.handleConnect();});
+      expect(connectChatbusRelay).toHaveBeenCalledOnce();
+      expect(connectChatbusRelay.mock.calls[0][0]).toMatchObject({platform,target});
+      expect(connectTwitchChat).not.toHaveBeenCalled();
+      expect(connectYouTubeChat).not.toHaveBeenCalled();
+      expect(getYouTubeLocalAccessToken).not.toHaveBeenCalled();
+      const emit=connectChatbusRelay.mock.calls[0][0].onEvent;
+      act(()=>emit({type:'message',platform,origin:'live',timestamp:17,message:{id:'relay-one',platform,channelName:selected,user:{platform,id:'42',username:'viewer'},text:'hi from relay',fragments:[{type:'text',text:'hi from relay'}],timestamp:17}}));
+      expect(result.current.messages.map(m=>m.id)).toEqual(['relay-one']);
+      expect(result.current.connected).toBe(true);
+    }finally{unmount();}
+    expect(eventSubClose).toHaveBeenCalled();
+  });
+  it('does not select the configured YouTube relay for a different video',async()=>{
+    getLocalChatbusRelayStatus.mockResolvedValue({available:true,protocol:1,platforms:['kick','youtube'],streamerbotRoom:{platform:'youtube',target:'AbCdEfGhI12'}});
+    vi.stubEnv('VITE_YOUTUBE_API_KEY','fixture-key');
+    const settings={...DEFAULT_SETTINGS,platform:'youtube' as const,youtubeVideoId:'abcdefghI12'};
+    useSettingsStore.getState().actions.replaceSettings(settings);
+    const {result,unmount}=renderHook(()=>useSketchyChat(settings));
+    try{
+      await act(async()=>{await result.current.handleConnect();});
+      expect(connectChatbusRelay).not.toHaveBeenCalled();
+      expect(connectYouTubeChat).toHaveBeenCalledWith(expect.objectContaining({videoId:'abcdefghI12'}));
+    }finally{unmount();}
+  });
+});

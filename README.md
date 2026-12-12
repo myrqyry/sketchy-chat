@@ -176,3 +176,36 @@ Not affiliated with Twitch, Kick, YouTube, 7TV, BTTV or FFZ.
 ### Shared emote image access
 
 Sketchy Chat uses the pinned Chatbus image URL policy for its CORS-readable image fallback. Local and hosted modes retain the same-origin endpoint; the Pages build uses the existing restricted Sketchy Chat service also available to Hitumote and Overlay Kit on the shared Pages origin. Direct provider access remains preferred.
+
+
+## Optional local Streamer.bot source
+
+Sketchy can use an explicitly configured Twitch, Kick or YouTube Streamer.bot
+room through its existing local Vite dev/preview relay. Native connections
+remain the default for all other rooms. No separate service or browser
+extension is required.
+
+Set `SKETCHY_STREAMERBOT_CONFIG` in the trusted local server environment
+(or ignored `.env.local`), as JSON with these fields:
+
+```json
+{"platform":"youtube","channelName":"Your channel","channelId":"UC1234567890123456789012","videoId":"AbCdEfGhI12","url":"ws://127.0.0.1:8080/","password":"YOUR_LOCAL_PASSWORD"}
+```
+
+For Twitch or Kick, use the broadcaster login as channelName, omit videoId,
+and optionally pin the numeric channelId. Omit url for the loopback default;
+non-loopback connections require WSS. Never place the actual password in
+tracked files, browser settings, OBS URLs or a VITE_ variable.
+
+Restart the local host after configuration. In Connection & Presets choose
+the usual platform and matching channel/video, then Connect (or use the
+usual OBS URL). The settings panel identifies the configured local feed.
+The host shares one upstream socket across matching browser clients. Only
+authenticated explicitly live events are relayed. Native moderation parity
+is incomplete; use native transport if full moderation is required.
+The hosted/static Pages edition does not probe or enable this local feature.
+Do not forward the local relay endpoints through a public proxy.
+
+Verification: `pnpm test:streamerbot` exercises the actual local Vite host,
+SDK and Chromium overlay against an authenticated controlled YouTube
+WebSocket fixture. No real Streamer.bot account was connected.

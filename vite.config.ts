@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => {
     strictPort: true,
   },
   plugins: [
-    createLocalChatbusRelayPlugin(),
+    createLocalChatbusRelayPlugin(mode === 'pages' ? undefined : env.SKETCHY_STREAMERBOT_CONFIG),
     createLocalEmotePlugin(),
     createLocalOAuthPlugin({
       root: __dirname,

@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:emote-motion": "node scripts/check-emote-motion.mjs",
     "test:gpu-ink": "node scripts/check-gpu-ink.mjs",
+    "test:streamerbot": "node scripts/check-streamerbot.mjs",
     "postinstall": "node scripts/setup-vtracer-wasm.cjs",
     "build:pages": "node scripts/generate-noto-emoji.mjs && vite build --mode pages",
     "test:paint-bubbles": "node scripts/check-paint-bubbles.mjs",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@iconify-json/noto": "1.2.10",
+    "@streamerbot/client": "2.0.2",
     "@tailwindcss/vite": "^4.3.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",

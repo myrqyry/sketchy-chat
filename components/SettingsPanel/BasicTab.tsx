@@ -21,7 +21,8 @@ import {
   DEFAULT_SETTINGS,
 } from './constants';
 import { CHAT_FONTS, normalizeChatFont } from '../../constants/chatFonts';
-import { CHAT_SOURCE_OPTIONS, normalizeYouTubeVideoId } from '../../utils/chatSource';
+import { getLocalChatbusRelayStatus, type LocalChatbusRelayStatus } from '../../utils/chatbusRelay';
+import { CHAT_SOURCE_OPTIONS, normalizeYouTubeVideoId, sourceTarget } from '../../utils/chatSource';
 import { beginYouTubeLocalOAuth, disconnectYouTubeLocalOAuth, getYouTubeLocalOAuthStatus } from '../../utils/localOAuth';
 
 interface Props {
@@ -45,6 +46,16 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
   const [cacheSize, setCacheSize] = React.useState<number | null>(null);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
   const [youtubeOAuth, setYoutubeOAuth] = useState({available:false, configured:false, connected:false});
+  const [streamerbotRoom,setStreamerbotRoom] = useState<LocalChatbusRelayStatus['streamerbotRoom']>();
+  const selectedStreamerbot = streamerbotRoom?.platform === settings.platform &&
+    streamerbotRoom.target === sourceTarget(settings.platform,settings.channel,settings.youtubeVideoId);
+  React.useEffect(()=>{
+    const controller=new AbortController();
+    void getLocalChatbusRelayStatus(undefined,controller.signal).then(status=>{
+      if(!controller.signal.aborted)setStreamerbotRoom(status.streamerbotRoom);
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[]);
   const [youtubeOAuthError, setYoutubeOAuthError] = useState<string | null>(null);
 
   const refreshYouTubeOAuth = React.useCallback(async () => {
@@ -177,7 +188,8 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
                   {connected ? '🔌 Disconnect' : '🔗 Connect'}
                 </SketchyButton>
               </div>
-              {settings.platform === 'youtube' && (
+              {selectedStreamerbot && <p className="text-sm opacity-75" data-streamerbot-room>Local Streamer.bot feed configured for this room.</p>}
+              {settings.platform === 'youtube' && !selectedStreamerbot && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {youtubeOAuth.available && youtubeOAuth.configured ? (
                     <SketchyButton

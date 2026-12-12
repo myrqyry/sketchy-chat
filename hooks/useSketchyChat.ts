@@ -508,17 +508,27 @@ export const useSketchyChat = (settings: AppSettings) => {
         setConnectionError(error.message);
       };
 
+      const relay = await getLocalChatbusRelayStatus(undefined, assetLoadController.signal);
+      if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) return;
+      const configuredRoom = relay.streamerbotRoom;
+      const useStreamerbot = relay.available && configuredRoom?.platform === platform &&
+        configuredRoom.target === (platform === 'youtube' ? channelToConnect : channelToConnect.toLowerCase());
+      const connectLocalRelay = async () => {
+        const connection = await connectChatbusRelay({
+          platform,target:channelToConnect,signal:assetLoadController.signal,
+          onEvent:handleChatbusEvent,onStateChange:handleChatbusState,onError:handleChatbusError,
+        });
+        if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) { connection.close(); return; }
+        chatbusConnectionRef.current = connection;
+        log.info(useStreamerbot ? 'Using configured local Streamer.bot relay' : 'Using local Chatbus relay for Kick transport');
+      };
+      if (platform !== 'twitch' && useStreamerbot) {
+        await connectLocalRelay();
+        return;
+      }
       if (platform === 'kick') {
-        const relay = await getLocalChatbusRelayStatus(undefined, assetLoadController.signal);
-        if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) return;
         if (relay.available && relay.platforms.includes('kick')) {
-          const connection = await connectChatbusRelay({
-            platform:'kick',target:channelToConnect,signal:assetLoadController.signal,
-            onEvent:handleChatbusEvent,onStateChange:handleChatbusState,onError:handleChatbusError,
-          });
-          if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) { connection.close(); return; }
-          chatbusConnectionRef.current = connection;
-          log.info('Using local Chatbus relay for Kick transport');
+          await connectLocalRelay();
           return;
         }
         const connection = createBrowserChatSource().connect({
@@ -585,6 +595,13 @@ export const useSketchyChat = (settings: AppSettings) => {
       }, 5 * 60 * 1000);
 
       const sevenTvReady = startSevenTvLive(channelToConnect, myGen, assetLoadController.signal);
+
+      if (useStreamerbot) {
+        await sevenTvReady;
+        if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) return;
+        await connectLocalRelay();
+        return;
+      }
 
       const eventSubToken = import.meta.env.VITE_TWITCH_ACCESS_TOKEN?.trim().replace(/^oauth:/i, '');
       if (eventSubToken) {
