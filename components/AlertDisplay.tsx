@@ -1,7 +1,7 @@
 import React, { useRef, memo } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { SystemEvent, AppSettings } from '../types';
+import { SystemEvent, AppSettings, STROKE_DASH_PATTERNS } from '../types';
 import ScribbleBox from './ScribbleBox';
 import { EventArtwork, hasEventArtwork } from './EventArtwork';
 
@@ -67,7 +67,7 @@ export const AlertDisplay: React.FC<AlertDisplayProps> = memo(({ alert, settings
         fillWeight={settings.fillWeight}
         fillShapeRoughnessGain={settings.fillShapeRoughnessGain}
         hachureGap={ALERT_HACHURE_GAP}
-        strokeLineDash={settings.customStrokeDash}
+        strokeLineDash={settings.strokeDashPreset === 'custom' ? settings.customStrokeDash : STROKE_DASH_PATTERNS[settings.strokeDashPreset]}
         strokeLineDashOffset={settings.strokeLineDashOffset}
         disableMultiStrokeFill={settings.disableMultiStrokeFill}
         preserveVertices={settings.preserveVertices}

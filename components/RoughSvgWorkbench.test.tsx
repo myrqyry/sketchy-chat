@@ -33,12 +33,12 @@ describe('RoughSvgWorkbench', () => {
   });
 
 
-  it('provides all 16 editable Noto settings and uses advanced options in exported SVG', async () => {
+  it('provides applicable Noto settings and uses advanced options in exported SVG', async () => {
     const clipboard = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: clipboard } });
     const view = render(<RoughSvgWorkbench />);
     const lab = view.getByTestId('svg-rough-workbench');
-    expect(lab.querySelectorAll('[data-rough-key]')).toHaveLength(16);
+    expect(lab.querySelectorAll('[data-rough-key]')).toHaveLength(13);
     const fill = screen.getByRole('combobox', {name:'Fill style'});
     fireEvent.change(fill,{target:{value:'cross-hatch'}});
     const seed = screen.getByRole('spinbutton',{name:'Seed (0 = random)'});
@@ -52,6 +52,20 @@ describe('RoughSvgWorkbench', () => {
     expect(clipboard.mock.lastCall?.[0]).not.toBe(first);
   });
 
+  it('shows rough controls only in Rough mode, restoring previous pattern parameters',()=>{
+    render(<RoughSvgWorkbench />);
+    const fill=screen.getByRole('combobox',{name:'Fill style'});
+    fireEvent.change(fill,{target:{value:'dashed'}});
+    fireEvent.change(screen.getByRole('spinbutton',{name:'Dash gap'}),{target:{value:'8'}});
+    fireEvent.change(fill,{target:{value:'solid'}});
+    expect(screen.queryByRole('spinbutton',{name:'Dash gap'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Original'}));
+    expect(screen.queryByRole('combobox',{name:'Fill style'})).toBeNull();
+    expect(screen.getByRole('spinbutton',{name:'Icon size (px)'})).not.toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Rough'}));
+    fireEvent.change(screen.getByRole('combobox',{name:'Fill style'}),{target:{value:'dashed'}});
+    expect((screen.getByRole('spinbutton',{name:'Dash gap'}) as HTMLInputElement).value).toBe('8');
+  });
   it('applies independent icon appearance controls to the SVG export',async () => {
     const clipboard = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: clipboard } });

@@ -17,7 +17,7 @@ describe('Emote roughness settings', () => {
     expect(loadSettings(DEFAULT_SETTINGS)).toMatchObject({optimizeLongEmotes:false,emoteFrameThreshold:120});
     stubSettingsResizeObserver();
     const setSettings=settingsSpy();
-    const view=render(<BasicTab settings={DEFAULT_SETTINGS} setSettings={setSettings} connected={false}/>);
+    const view=render(<BasicTab settings={{...DEFAULT_SETTINGS,sketchyEmotes:true}} setSettings={setSettings} connected={false}/>);
     fireEvent.click(view.getByRole('checkbox',{name:'Optimize long animations'}));
     expect(requireSettingsUpdater(setSettings.mock.lastCall?.[0])(DEFAULT_SETTINGS).optimizeLongEmotes).toBe(false);
     fireEvent.keyDown(view.getByRole('slider',{name:'Frame count threshold'}),{key:'ArrowRight'});

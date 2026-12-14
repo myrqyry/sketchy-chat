@@ -44,6 +44,15 @@ describe('Sketchy message bubble lifecycle', () => {
     view.unmount();
   });
 
+  it('paints the actual canonical paper path with the selected premium gradient', () => {
+    const view = render(<ScribbleBox seed={42} fillStyle="solid" backgroundColor="#decabc"
+      premium={{ fill:{type:'gradient',colors:['#ff0000','#0000ff'],speed:2} }}>Gradient</ScribbleBox>);
+    const gradient = view.container.querySelector('linearGradient');
+    expect(gradient).not.toBeNull();
+    expect(view.container.querySelector('[data-role="base"] > path')?.getAttribute('fill')).toBe('url(#'+gradient?.id+')');
+    view.rerender(<ScribbleBox seed={42} fillStyle="solid" backgroundColor="#decabc">Gradient</ScribbleBox>);
+    expect(view.container.querySelector('[data-role="base"] > path')?.getAttribute('fill')).toBe('#decabc');
+  });
   it('stops cycling and restores the ordinary shape when morph is disabled', () => {
     vi.useFakeTimers();
     try {

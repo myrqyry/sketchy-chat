@@ -342,6 +342,7 @@ export const STROKE_DASH_PATTERNS: Record<StrokeDashPreset, number[]> = {
 // Consolidates all render-only settings to avoid prop drilling
 export interface MessageRenderConfig {
   // Display
+  messageSpacing?: number;
   maxWidth?: number;
   emoteSizeMultiplier: number;
   badgeSizeMultiplier: number;

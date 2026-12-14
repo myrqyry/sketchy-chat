@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { AppSettings, PremiumStyle, MessageRenderConfig } from '../../types';
+import { STROKE_DASH_PATTERNS, type AppSettings, type PremiumStyle, type MessageRenderConfig } from '../../types';
 import { PremiumControls } from './PremiumControls';
 import { PremiumPreview } from './PremiumPreview';
 
@@ -23,7 +23,7 @@ function buildPreviewConfig(settings: AppSettings): MessageRenderConfig {
     disableMultiStroke: settings.disableMultiStroke,
     disableMultiStrokeFill: settings.disableMultiStrokeFill,
     preserveVertices: settings.preserveVertices,
-    strokeLineDash: settings.customStrokeDash,
+    strokeLineDash: settings.strokeDashPreset === 'custom' ? settings.customStrokeDash : STROKE_DASH_PATTERNS[settings.strokeDashPreset],
     strokeLineDashOffset: settings.strokeLineDashOffset,
     animateScribble: settings.animateScribble,
     boilIntensity: settings.boilIntensity,

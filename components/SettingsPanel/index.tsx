@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import {
   AppSettings,
+  STROKE_DASH_PATTERNS,
   ChatMessage,
 } from '../../types';
 import ScribbleBox from '../ScribbleBox';
@@ -167,7 +168,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = memo(({
         boilIntensity={draftSettings.boilIntensity}
         hachureGap={10}
         strokeWidth={1.5}
-        strokeLineDash={draftSettings.customStrokeDash}
+        strokeLineDash={draftSettings.strokeDashPreset === 'custom' ? draftSettings.customStrokeDash : STROKE_DASH_PATTERNS[draftSettings.strokeDashPreset]}
         strokeLineDashOffset={draftSettings.strokeLineDashOffset}
         disableMultiStrokeFill={draftSettings.disableMultiStrokeFill}
         preserveVertices={draftSettings.preserveVertices}

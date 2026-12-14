@@ -10,7 +10,7 @@ of another generic chat widget.
 [Alternative Vercel host](https://sketchy-chat.vercel.app/?settings=true) ·
 [Report an issue](https://github.com/myrqyry/sketchy-chat/issues)
 
-> **Public beta (v0.2.0).** The browser overlay is usable now. Provider
+> **Public beta (v0.2.1).** The browser overlay is usable now. Provider
 > connections and embedded OBS browser behavior may vary; feedback is welcome.
 
 ![Sketchy Chat settings and synthetic chat preview](docs/images/settings-preview.png)
@@ -48,6 +48,12 @@ required by the artwork renderer.
 **Copy OBS URL** also includes a versioned, size-bounded style snapshot in the URL fragment. Layout, typography, colors, message ink, emote/badge ink and animation settings travel with the link, including values that match the defaults. Paste into a separate browser profile or OBS without repeating these controls. Local stickers, custom trigger rules, premium effects, editor theme and credentials are not included. The snapshot is source-specific and does not overwrite the receiving browser profile; edit the appearance and copy a new URL to update it. Legacy links without a style fragment continue to use the receiving profile. Malformed or unsupported snapshots are ignored with a browser-console warning. A snapshot is not encrypted; share links only as intended.
 
 Use **Settings Presets → Export JSON** to save the current editor appearance as a readable versioned file, including local PNG stickers, custom annotation rules and premium settings. **Import JSON** validates the complete file (maximum 2 MB) and loads it into the draft editor without changing the current channel or provider. Apply or OK commits the imported appearance; Cancel discards it. No account credentials or editor theme are exported. Files can contain custom usernames or other trigger text and embedded artwork; review before sharing. Loading a file does not automatically update previously copied OBS links.
+
+### Contextual settings
+
+The editor shows the settings that apply to the chosen fill, mode, media ink, animation, trigger or effect. Hidden subordinate values are retained, including custom stroke dash patterns when a built-in pattern is selected. Random fill exposes the union of its possible pattern parameters. Native emote and badge sizing remains available without sketch conversion; the Animate ink switch does not disable independent entry/exit animations. SVG Lab hides Rough controls while viewing the original. Legacy unimplemented premium controls (glow color, particle speed, premium doodles and premium entry) are not exposed; existing preset data is still accepted. Disabling an entire optional premium effect continues to remove that effect from the active configuration. Run `pnpm test:contextual-settings` for an actual browser check.
+
+At low Message Spacing values, the invisible SVG artwork gutter also contracts, reaching 2 px per side at zero for normal-sized messages. This preserves the existing spacing at 16 and above, and keeps comic speech-tail clearance. Danmaku retains collision-safe lane scheduling.
 
 ### Print materials
 

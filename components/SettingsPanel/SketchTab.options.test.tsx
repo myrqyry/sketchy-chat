@@ -13,11 +13,11 @@ describe('message rough option completeness',()=>{
     addCustomStrokeDashValue:vi.fn(), removeCustomStrokeDashValue:vi.fn(),
     handlePresetChange:vi.fn(),
   };
-  it('offers fill-shape gain, fill dash and message seed offset controls',()=>{
+  it('offers applicable fill dash and message seed offset controls',()=>{
     stubSettingsResizeObserver();
     const setSettings=settingsSpy();
     const view=render(<SketchTab {...props} setSettings={setSettings}/>);
-    expect(view.getByText(/Fill Shape Roughness Gain/)).not.toBeNull();
+    expect(view.queryByText(/Fill Shape Roughness Gain/)).toBeNull();
     expect(view.getByLabelText('Fill Dash Pattern')).not.toBeNull();
     expect(view.getByText(/Message Seed Variation/)).not.toBeNull();
     fireEvent.change(view.getByLabelText('Fill Dash Pattern'),{target:{value:'4, 2, 1, 3'}});

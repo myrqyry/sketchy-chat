@@ -1,3 +1,4 @@
+import { resolveMessageArtworkPadding } from '../utils/messageSpacing';
 /**
  * ChatMessageItem - Enhanced Chat Message Component
  * 
@@ -451,6 +452,7 @@ const ChatMessageItem: React.FC<Props> = ({
     boilFrequency,
     annotationStagger,
     forceHighDensity,
+    messageSpacing,
     premiumStyle: globalPremiumStyle,
   } = renderConfig;
   const triggerRulesVal = triggerRules ?? EMPTY_RULES;
@@ -1004,7 +1006,7 @@ const ChatMessageItem: React.FC<Props> = ({
     })();
 
     return {
-      shapePadding: forceHighDensity ? scaledPadding * 0.6 : scaledPadding,
+      shapePadding: resolveMessageArtworkPadding(forceHighDensity ? scaledPadding * 0.6 : scaledPadding, messageSpacing),
       resolvedMessageMinWidth: forceHighDensity && minWidth ? minWidth * 0.85 : minWidth,
       shapeContentInsetStyles: forceHighDensity
         ? { padding: '0.1rem 0.3rem 0.15rem' }
@@ -1018,6 +1020,7 @@ const ChatMessageItem: React.FC<Props> = ({
     message.isEmoteOnly,
     resolvedMessageMaxWidth,
     forceHighDensity,
+    messageSpacing,
   ]);
 
   const shapePadding = layoutContext.shapePadding;

@@ -6,6 +6,7 @@ import {
   type RoughSettingKey,
   type RoughSettings,
 } from '../../vendor/svg-roughifier/src/roughSettings';
+import { fillControlVisibility } from './fillControlVisibility';
 import type { ImageKind } from '../../utils/imageRoughProfiles';
 
 interface Props {
@@ -15,13 +16,26 @@ interface Props {
 }
 
 /** The standalone Roughifier's complete 16-field form, embedded once for the
- * selected live image type. Size and stroke remain image-only controls above it. */
+ * selected live image type, with inactive fill parameters hidden. Size and stroke remain image-only controls above it. */
 const groups = (['original', 'advanced'] as const).map(group => ({
   name: group,
   fields: ROUGH_SETTING_FIELDS.filter(field => field.group === group),
 }));
 
 export const ImageRoughOptions: React.FC<Props> = ({ kind, value, onChange }) => {
+  const fill = fillControlVisibility(value.fillStyle);
+  const visible = (key: RoughSettingKey) => {
+    // Fill weight stays available even for solid fills: zero removes fill.
+    switch (key) {
+      case 'fillStyle': return value.fillWeight > 0;
+      case 'hachureAngle': return value.fillWeight > 0 && fill.angle;
+      case 'hachureGap': return value.fillWeight > 0 && fill.gap;
+      case 'dashOffset': case 'dashGap': return value.fillWeight > 0 && fill.dash;
+      case 'zigzagOffset': return value.fillWeight > 0 && fill.zigzag;
+      case 'disableMultiStrokeFill': return value.fillWeight > 0 && fill.multiStrokeFill;
+      default: return true;
+    }
+  };
   const update = (key: RoughSettingKey, nextValue: number | boolean | string) =>
     { onChange(normalizeRoughSettings({ ...value, [key]: nextValue }, value)); };
 
@@ -32,7 +46,7 @@ export const ImageRoughOptions: React.FC<Props> = ({ kind, value, onChange }) =>
           <legend className="px-1 text-sm font-semibold">
             {group.name === 'original' ? 'Rough settings' : 'Additional parameters'}
           </legend>
-          {group.fields.map(field => field.kind === 'boolean' ? (
+          {group.fields.filter(field => visible(field.key)).map(field => field.kind === 'boolean' ? (
             <div key={field.key} data-rough-key={field.key} className="min-w-0" title={field.description}>
               <SketchyCheckbox
                 label={field.label}

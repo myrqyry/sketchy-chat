@@ -7,13 +7,27 @@ import {
   type RoughSettings,
 } from '../vendor/svg-roughifier/src/roughSettings';
 
+import { fillControlVisibility } from './SettingsPanel/fillControlVisibility';
+
 interface Props {
   value: RoughSettings;
   onChange: (next: RoughSettings) => void;
 }
 
-/** All 16 fields come from the canonical recovered Uwarp preset metadata. */
+/** All supported fields come from canonical Uwarp metadata; only applicable ones are mounted. */
 export const RoughSettingsFields: React.FC<Props> = ({ value, onChange }) => {
+  const fill = fillControlVisibility(value.fillStyle);
+  const visible = (key: RoughSettingKey) => {
+    switch (key) {
+      case 'fillWeight': return fill.patterned;
+      case 'hachureAngle': return fill.angle;
+      case 'hachureGap': return fill.gap;
+      case 'dashOffset': case 'dashGap': return fill.dash;
+      case 'zigzagOffset': return fill.zigzag;
+      case 'disableMultiStrokeFill': return fill.multiStrokeFill;
+      default: return true;
+    }
+  };
   const update = (key: RoughSettingKey, next: number | boolean | string) =>
     { onChange(normalizeRoughSettings({ ...value, [key]: next }, value)); };
 
@@ -25,7 +39,7 @@ export const RoughSettingsFields: React.FC<Props> = ({ value, onChange }) => {
             {group === 'original' ? 'Uwarp rough settings' : 'Additional preset settings'}
           </legend>
           <div className="grid grid-cols-1 gap-3 @min-[520px]:grid-cols-2">
-            {ROUGH_SETTING_FIELDS.filter(field => field.group === group).map(field => (
+            {ROUGH_SETTING_FIELDS.filter(field => field.group === group && visible(field.key)).map(field => (
               <div key={field.key} data-rough-key={field.key} className="min-w-0 space-y-1 text-xs" title={field.description}>
                 <span className="block leading-tight">{field.label}</span>
                 {field.kind === 'boolean' ? (

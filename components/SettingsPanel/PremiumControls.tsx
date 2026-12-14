@@ -1,6 +1,5 @@
 import React from 'react';
-import type { AnimationPreset, DoodleStyle, PremiumStyle } from '../../types';
-import { ANIMATION_PRESETS } from './constants';
+import type { PremiumStyle } from '../../types';
 import {
   SketchyButton,
   SketchyCheckbox,
@@ -18,11 +17,6 @@ interface Props {
 
 const SHAPE_OPTIONS = ['rectangle', 'rounded', 'ellipse', 'diamond', 'cloud', 'arc'] as const;
 const PARTICLE_OPTIONS = ['sparkle', 'heart', 'star', 'flame', 'snowflake', 'note'] as const;
-const DOODLE_OPTIONS = [
-  'random', 'hearts', 'stars', 'sparkles', 'arrows', 'swirls',
-  'lightning', 'bubbles', 'music', 'clouds', 'scribbles', 'asterisks',
-] as const;
-
 const labelize = (value: string) => value.replaceAll('-', ' ');
 
 export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
@@ -90,6 +84,7 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
                 `Border shape ${shape}`,
               ))}
             </div>
+            {value.borderMorph.shapes.length >= 2 && (
             <SketchySlider
               label={`Interval: ${value.borderMorph.interval.toFixed(1)}s`}
               showValue={false}
@@ -100,6 +95,7 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
               onChange={(interval) => { update({ borderMorph: { ...value.borderMorph!, interval } }); }}
               {...sketch}
             />
+            )}
           </div>
         )}
       </SketchyCard>
@@ -118,17 +114,6 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
         />
         {value.glow && (
           <div className="ml-8 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold">Color</span>
-              <SketchyColorInput
-                label="Glow color"
-                value={value.glow.color}
-                onChange={(color) => { update({ glow: { ...value.glow!, color } }); }}
-                showHex
-                strokeColor={theme.strokeColor}
-                textColor={theme.textColor}
-              />
-            </div>
             <SketchySlider
               label={`Intensity: ${value.glow.intensity.toFixed(2)}`}
               showValue={false}
@@ -198,6 +183,7 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
                 />
               ))}
             </div>
+            {value.fill.type === "cycle" && (
             <SketchySlider
               label={`Speed: ${value.fill.speed.toFixed(1)}s`}
               showValue={false}
@@ -208,6 +194,7 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
               onChange={(speed) => { update({ fill: { ...value.fill!, speed } }); }}
               {...sketch}
             />
+            )}
           </div>
         )}
       </SketchyCard>
@@ -240,6 +227,7 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
                 `Particle shape ${shape}`,
               ))}
             </div>
+            {value.particles.shapes.length > 0 && (
             <SketchySlider
               label={`Density: ${String(value.particles.density)}`}
               showValue={false}
@@ -250,111 +238,12 @@ export const PremiumControls: React.FC<Props> = ({ value, onChange }) => {
               onChange={(density) => { update({ particles: { ...value.particles!, density } }); }}
               {...sketch}
             />
-            <SketchySlider
-              label={`Speed: ${value.particles.speed.toFixed(1)}`}
-              showValue={false}
-              min={0.2}
-              max={3}
-              step={0.1}
-              value={value.particles.speed}
-              onChange={(speed) => { update({ particles: { ...value.particles!, speed } }); }}
-              {...sketch}
-            />
+            )}
           </div>
         )}
       </SketchyCard>
 
-      {/* Doodles */}
-      <SketchyCard className="space-y-3 p-3">
-        <SketchyCheckbox
-          label="Doodles"
-          checked={!!value.doodles}
-          onChange={(checked) => { update({
-            doodles: checked
-              ? { style: 'stars', density: 3, animated: true }
-              : undefined,
-          }); }}
-          {...sketch}
-        />
-        {value.doodles && (
-          <div className="ml-8 space-y-3">
-            <div className="space-y-1">
-              <span className="block text-sm font-bold">Style</span>
-              <SketchySelect
-                ariaLabel="Doodle style"
-                value={value.doodles.style}
-                onChange={(style) => { update({
-                  doodles: { ...value.doodles!, style: style as DoodleStyle },
-                }); }}
-                options={DOODLE_OPTIONS.map((style) => ({ value: style, label: labelize(style) }))}
-                themeColors={selectTheme}
-                strokeColor={theme.strokeColor}
-                textColor={theme.textColor}
-              />
-            </div>
-            <SketchySlider
-              label={`Density: ${String(value.doodles.density)}`}
-              showValue={false}
-              min={1}
-              max={10}
-              step={1}
-              value={value.doodles.density}
-              onChange={(density) => { update({ doodles: { ...value.doodles!, density } }); }}
-              {...sketch}
-            />
-            <SketchyCheckbox
-              label="Animated"
-              checked={value.doodles.animated}
-              onChange={(animated) => { update({ doodles: { ...value.doodles!, animated } }); }}
-              {...sketch}
-            />
-          </div>
-        )}
-      </SketchyCard>
-
-      {/* Entry Animation */}
-      <SketchyCard className="space-y-3 p-3">
-        <SketchyCheckbox
-          label="Entry Animation"
-          checked={!!value.entry}
-          onChange={(checked) => { update({
-            entry: checked
-              ? { preset: 'paper-slide', duration: 0.5 }
-              : undefined,
-          }); }}
-          {...sketch}
-        />
-        {value.entry && (
-          <div className="ml-8 space-y-3">
-            <div className="space-y-1">
-              <span className="block text-sm font-bold">Preset</span>
-              <SketchySelect
-                ariaLabel="Premium entry animation preset"
-                value={value.entry.preset}
-                onChange={(preset) => { update({
-                  entry: { ...value.entry!, preset: preset as AnimationPreset },
-                }); }}
-                options={ANIMATION_PRESETS
-                  .filter((preset) => preset.id !== 'none')
-                  .map((preset) => ({ value: preset.id, label: preset.label }))}
-                themeColors={selectTheme}
-                strokeColor={theme.strokeColor}
-                textColor={theme.textColor}
-              />
-            </div>
-            <SketchySlider
-              label={`Duration: ${value.entry.duration.toFixed(2)}s`}
-              showValue={false}
-              min={0.1}
-              max={2}
-              step={0.05}
-              value={value.entry.duration}
-              onChange={(duration) => { update({ entry: { ...value.entry!, duration } }); }}
-              {...sketch}
-            />
-          </div>
-        )}
-      </SketchyCard>
+      {/* Legacy preset fields remain intact but are not exposed until rendered. */}
     </div>
   );
 };

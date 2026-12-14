@@ -9,6 +9,7 @@ import { SketchyInput, SketchySlider, SketchyCheckbox, SketchySelect, SketchyBut
 import ScribbleBox from '../ScribbleBox';
 import { PanelCard, PanelSection, PanelText } from './PanelPrimitives';
 import { useThemeColors } from './SettingsThemeContext';
+import { fillControlVisibility } from './fillControlVisibility';
 import { parseFillDashPattern } from '../../utils/roughFillDash';
 import {
   FILL_STYLES,
@@ -40,6 +41,11 @@ export const SketchTab: React.FC<Props> = React.memo(({
   handlePresetChange,
 }) => {
   const themeColors = useThemeColors();
+  const fill = fillControlVisibility(settings.fillStyle);
+  // Doodles have their own fill geometry and also consume stroke/fill dash options.
+  const drawsDoodles = settings.doodleEnabled && settings.alertDoodle !== 'none';
+  const strokeDash = settings.strokeDashPreset === 'custom' ? settings.customStrokeDash : STROKE_DASH_PATTERNS[settings.strokeDashPreset];
+  const hasFillDashes = fill.patterned || drawsDoodles;
   const [fillDashInput, setFillDashInput] = React.useState(settings.fillLineDash.join(', '));
   React.useEffect(() => {
     setFillDashInput(settings.fillLineDash.join(', '));
@@ -174,8 +180,9 @@ export const SketchTab: React.FC<Props> = React.memo(({
           </div>
         </PanelSection>
 
-          {(settings.fillStyle === 'hachure' || settings.fillStyle === 'cross-hatch') && (
+          {fill.gap && (
             <PanelCard className="sketch-style-control-grid grid">
+                {fill.angle && (
                 <SketchySlider
                   label={`Hachure Angle: ${String(settings.hachureAngle)}°`}
                   min={-180}
@@ -185,6 +192,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
                  strokeColor={themeColors.strokeColor}
                  textColor={themeColors.textColor}
                />
+                )}
                 <SketchySlider
                   label={`Hachure Gap: ${String(settings.hachureGap)}`}
                   min={1}
@@ -206,7 +214,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
                     { setSettings((s) => ({
                       ...s,
                       strokeDashPreset: p.id,
-                      customStrokeDash: p.id === 'custom' ? ensureCustomStrokeDash(s.customStrokeDash) : STROKE_DASH_PATTERNS[p.id],
+                      customStrokeDash: p.id === 'custom' ? ensureCustomStrokeDash(s.customStrokeDash) : s.customStrokeDash,
                       sketchPreset: 'custom',
                     })); }
                   }
@@ -264,6 +272,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
             )}
           </PanelSection>
 
+          {fill.patterned && (
           <PanelSection title="Fill Weight">
             <div className="grid grid-cols-1 gap-4">
             <SketchySlider
@@ -278,14 +287,18 @@ export const SketchTab: React.FC<Props> = React.memo(({
             />
             </div>
           </PanelSection>
+          )}
 
           <div className="grid grid-cols-1 @min-[540px]:grid-cols-3 gap-3 pt-2">
             <SketchyCheckbox checked={settings.disableMultiStroke} onChange={(c) => { setSettings((s) => ({ ...s, disableMultiStroke: c, sketchPreset: 'custom' })); }} label="Single Stroke Only" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
+            {(fill.multiStrokeFill || drawsDoodles) && (
             <SketchyCheckbox checked={settings.disableMultiStrokeFill} onChange={(c) => { setSettings((s) => ({ ...s, disableMultiStrokeFill: c, sketchPreset: 'custom' })); }} label="Single Fill Only" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
+            )}
             <SketchyCheckbox checked={settings.preserveVertices} onChange={(c) => { setSettings((s) => ({ ...s, preserveVertices: c, sketchPreset: 'custom' })); }} label="Snap Endpoints" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
           </div>
         </div>
 
+        {hasFillDashes && (
         <PanelSection title="Fill Dash Pattern">
           <label htmlFor="message-fill-dash" className="block font-bold mb-1">Fill Dash Pattern</label>
           <SketchyInput id="message-fill-dash" hint="Fill Dash Pattern"
@@ -298,9 +311,11 @@ export const SketchTab: React.FC<Props> = React.memo(({
           </PanelText>
           {!fillDashValid && <div role="alert" className="text-sm text-red-500">Enter valid pairs of positive numbers (up to 12 entries).</div>}
         </PanelSection>
+        )}
 
-        <PanelSection title="Advanced Curve & Fill">
+        <PanelSection title="Advanced Geometry & Ink">
           <div className="sketch-style-control-grid grid">
+            {(settings.fillStyle === 'solid' || settings.fillStyle === 'random') && settings.shadowEnabled && (
             <SketchySlider
               label={'Fill Shape Roughness Gain: ' + settings.fillShapeRoughnessGain.toFixed(2)}
               min={0} max={5} step={0.05}
@@ -308,6 +323,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
               onChange={val => { setSettings(current => ({...current,fillShapeRoughnessGain:val,sketchPreset:'custom'})); }}
               strokeColor={themeColors.strokeColor} textColor={themeColors.textColor}
             />
+            )}
             <SketchySlider
               label={'Message Seed Variation: ' + settings.messageSeedOffset}
               min={0} max={9999} step={1}
@@ -345,6 +361,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
               strokeColor={themeColors.strokeColor}
               textColor={themeColors.textColor}
             />
+            {hasFillDashes && settings.fillLineDash.length > 0 && (
             <SketchySlider
               label={`Fill Line Dash Offset: ${String(settings.fillLineDashOffset)}`}
               min={0}
@@ -355,6 +372,8 @@ export const SketchTab: React.FC<Props> = React.memo(({
               strokeColor={themeColors.strokeColor}
               textColor={themeColors.textColor}
             />
+            )}
+            {strokeDash.length > 0 && (
             <SketchySlider
               label={`Stroke Line Dash Offset: ${String(settings.strokeLineDashOffset)}`}
               min={0}
@@ -365,9 +384,10 @@ export const SketchTab: React.FC<Props> = React.memo(({
               strokeColor={themeColors.strokeColor}
               textColor={themeColors.textColor}
             />
+            )}
           </div>
 
-          {(settings.fillStyle === 'dashed') && (
+          {fill.dash && (
             <div className="sketch-style-control-grid grid mt-4">
               <SketchySlider
                 label={`Dash Offset: ${settings.dashOffset === -1 ? 'auto' : settings.dashOffset}`}
@@ -392,7 +412,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
             </div>
           )}
 
-          {settings.fillStyle === 'zigzag-line' && (
+          {fill.zigzag && (
             <div className="sketch-style-control-grid grid mt-4">
               <SketchySlider
                 label={`Zigzag Offset: ${settings.zigzagOffset === -1 ? 'auto' : settings.zigzagOffset}`}

@@ -114,7 +114,9 @@ export const CompactImageInkEditor: React.FC<Props> = ({ settings, setSettings }
               ['badgeSizeMultiplier', 'Badge size', 0.5, 3],
               ['emoteStrokeWidth', 'Emote stroke', 0.1, 10],
               ['badgeStrokeWidth', 'Badge stroke', 0.1, 10],
-            ] as const).map(([key, label, min, max]) => (
+            ] as const).filter(([key]) => key !== 'emoteStrokeWidth' || settings.sketchyEmotes)
+              .filter(([key]) => key !== 'badgeStrokeWidth' || settings.sketchyBadges)
+              .map(([key, label, min, max]) => (
               <SketchySlider key={key} compact label={label} showValue={false}
                 min={min} max={max} step={0.1} value={settings[key]}
                 onChange={value => { update(key, value); }}

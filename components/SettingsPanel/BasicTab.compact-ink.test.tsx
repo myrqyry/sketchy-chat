@@ -63,7 +63,7 @@ describe('compact emote and badge ink editor', () => {
     expect(badge).not.toBeNull();
     expect(badge?.tagName).not.toBe('DETAILS');
     expect(badge?.querySelector('summary')).toBeNull();
-    expect(badge?.querySelectorAll('[data-rough-key]')).toHaveLength(16);
+    expect(badge?.querySelectorAll('[data-rough-key]')).toHaveLength(13);
     expect(badge?.querySelector('[data-rough-key="disableMultiStroke"] [data-checkbox-icon]')).not.toBeNull();
     expect(badge?.querySelectorAll('fieldset')).toHaveLength(2);
     expect(badge?.querySelector('[role="slider"][data-rough-range-key="hachureGap"]')).not.toBeNull();
@@ -85,7 +85,7 @@ describe('compact emote and badge ink editor', () => {
     expect(screen.getByRole('button', { name: 'Edit badges' }).getAttribute('aria-pressed')).toBe('true');
     expect(container.querySelectorAll('[data-compact-ink-control]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-noto-rough-settings]')).toHaveLength(1);
-    expect(container.querySelectorAll('[data-rough-key]')).toHaveLength(16);
+    expect(container.querySelectorAll('[data-rough-key]')).toHaveLength(13);
     expect(container.querySelector('details[data-noto-rough-settings]')).toBeNull();
   });
 });

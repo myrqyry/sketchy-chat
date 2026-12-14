@@ -297,6 +297,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
           />
         </div>
 
+        {settings.chatMode !== 'danmaku' && (
         <div data-basic-group="exit-edge-fade" className="min-w-0 @min-[520px]:col-span-1 @min-[880px]:col-span-4">
           <SketchySlider
             showValue={false}
@@ -313,6 +314,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
           />
           <p className="text-sm opacity-60 leading-snug mt-1">Softens older chat where it leaves the canvas. Follows the current chat mode automatically.</p>
         </div>
+        )}
 
         <div data-basic-group="limits" className="min-w-0 @min-[520px]:col-span-2 @min-[880px]:col-span-4">
           <div className="grid grid-cols-2 gap-3">
@@ -418,17 +420,20 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
         onChange={enabled => { setSettings(current => ({ ...current, sketchyBadges: enabled })); }}
         label="Sketchy Badges" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor}
       />
+      {(settings.sketchyEmotes || settings.sketchyBadges) && (
       <SketchyCheckbox
         checked={settings.imageVectorStyle === 'noto'}
         onChange={enabled => { setSettings(current => ({ ...current, imageVectorStyle: enabled ? 'noto' : 'classic' })); }}
         label="Noto Vector Ink" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor}
       />
+      )}
       <SketchyCheckbox
         checked={settings.sevenTVPaintsEnabled}
         onChange={enabled => { setSettings(current => ({ ...current, sevenTVPaintsEnabled: enabled })); }}
         label="7TV Paints" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor}
       />
     </div>
+    {settings.sketchyEmotes && (
     <div data-basic-group="emote-animation" className="min-w-0 space-y-2">
       <SketchyCheckbox checked={settings.optimizeLongEmotes}
         onChange={enabled => { setSettings(current => ({ ...current, optimizeLongEmotes: enabled })); }}
@@ -440,6 +445,15 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
         onChange={value => { setSettings(current => ({ ...current, emoteFrameThreshold: value })); }}
         strokeColor={themeColors.strokeColor} textColor={themeColors.textColor}/>}
     </div>
+    )}
+    {(!settings.sketchyEmotes || !settings.sketchyBadges) && (!settings.linkImageRoughSettings || (!settings.sketchyEmotes && !settings.sketchyBadges)) && (
+      <div className="grid grid-cols-1 @min-[520px]:grid-cols-2 gap-2">
+        {!settings.sketchyEmotes && <SketchySlider compact label="Emote size" min={0.5} max={3} step={0.1}
+          value={settings.emoteSizeMultiplier} onChange={value => { setSettings(current => ({ ...current, emoteSizeMultiplier: value })); }} />}
+        {!settings.sketchyBadges && <SketchySlider compact label="Badge size" min={0.5} max={3} step={0.1}
+          value={settings.badgeSizeMultiplier} onChange={value => { setSettings(current => ({ ...current, badgeSizeMultiplier: value })); }} />}
+      </div>
+    )}
     <CompactImageInkEditor settings={settings} setSettings={setSettings} />
   </PanelSection>
 </PanelCard>
@@ -453,7 +467,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
             options={PRINT_MATERIALS} onChange={value => { setSettings(s => ({ ...s, printMaterial: normalizePrintMaterial(value) })); }}
             strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} themeColors={themeColors} />
           <p className="text-xs opacity-75 mt-1">{PRINT_MATERIALS.find(item => item.value === settings.printMaterial)?.description}</p>
-          {settings.printMaterial !== 'sketch' && <SketchyCheckbox checked={settings.printMaterialPalette}
+          {settings.printMaterial !== 'sketch' && !settings.userColorMessageBoxes && <SketchyCheckbox checked={settings.printMaterialPalette}
             onChange={value => { setSettings(s => ({ ...s, printMaterialPalette: value })); }}
             label="Material colors" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />}
 
@@ -473,7 +487,9 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
 
 <div data-basic-group="appearance-toggles" className="min-w-0 @min-[520px]:col-span-2 @min-[880px]:col-span-12 flex flex-wrap items-center gap-x-5 gap-y-3">
 <SketchyCheckbox checked={settings.userColorMessageBoxes} onChange={(c) => { setSettings((s) => ({ ...s, userColorMessageBoxes: c })); }} label="User Colors" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
+{settings.chatMode !== 'bubble' && settings.chatMode !== 'comic' && (
 <SketchyCheckbox checked={settings.messageTailEnabled} onChange={(c) => { setSettings((s) => ({ ...s, messageTailEnabled: c })); }} label="Speech Tail" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
+)}
 <SketchyCheckbox checked={settings.shadowEnabled} onChange={(c) => { setSettings((s) => ({ ...s, shadowEnabled: c })); }} label="Drop Shadow" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
 <SketchyCheckbox checked={settings.doodleEnabled} onChange={(c) => { setSettings((s) => ({ ...s, doodleEnabled: c })); }} label="Enable Doodles" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />
 </div>
@@ -508,6 +524,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
                     themeColors={themeColors}
                   />
                 </div>
+                {settings.alertDoodle !== 'none' && (
                 <SketchySlider showValue={false}
                   label={`Doodle Density: ${String(settings.doodleDensity)}`}
                   min={1}
@@ -518,6 +535,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
                   strokeColor={themeColors.strokeColor}
                   textColor={themeColors.textColor}
                 />
+                )}
               </div>
         </div>
         )}

@@ -40,6 +40,10 @@ export const TriggersTab: React.FC<Props> = React.memo(({
   bracketLayouts,
 }) => {
   const themeColors = useThemeColors();
+  const contentEffect = (effect?: AnnotationEffect) =>
+    effect === 'highlight' || effect === 'bracket' || effect === 'strike-through' || effect === 'crossed-off';
+  const ruleUsesColor = (rule: Partial<TriggerRule>) => contentEffect(rule.effect) || rule.type === 'keyword';
+  const contentRule = contentEffect(newRule.effect);
   return (
     <div className="space-y-6">
       <PanelSection title="Chat commands">
@@ -76,6 +80,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
               />
             </div>
             <PanelText className="pl-1 pt-1 italic">These automatic effects don't require custom rules.</PanelText>
+            {(settings.autoHighlightUsers || settings.autoHighlightEmotes) && (
             <div className="space-y-1 pt-2">
               <label htmlFor="annotation-style" className="block text-lg font-bold opacity-80 mb-1">Annotation Style</label>
               <SketchySelect
@@ -88,6 +93,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                 themeColors={themeColors}
               />
             </div>
+            )}
           </PanelSection>
         </div>
 
@@ -126,7 +132,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                     { setNewRule((prev) => ({
                       ...prev,
                       effect: val as any,
-                      brackets: val === 'bracket' ? prev.brackets || ['left', 'right'] : undefined,
+                      brackets: val === 'bracket' ? prev.brackets || ['left', 'right'] : prev.brackets,
                     })); }
                   }
                   options={ANNOTATION_EFFECT_OPTIONS.map((eff) => ({ value: eff.id, label: eff.label, emoji: eff.emoji }))}
@@ -137,9 +143,9 @@ export const TriggersTab: React.FC<Props> = React.memo(({
             </div>
 
             <div className="grid grid-cols-1 @min-[520px]:grid-cols-12 gap-4 items-end">
-              <div className="@min-[520px]:col-span-8 space-y-2">
+              <div className={`space-y-2 ${contentRule ? "@min-[520px]:col-span-8" : "@min-[520px]:col-span-12"}`}>
                 <label htmlFor="trigger-pattern" className="block text-lg font-bold opacity-80">
-                  {newRule.type === 'role' ? 'Select Role' : newRule.type === 'user' ? 'Twitch Username' : 'Keyword / Phrase'}
+                  {newRule.type === 'role' ? 'Select Role' : newRule.type === 'user' ? 'Username' : 'Keyword / Phrase'}
                 </label>
                 {newRule.type === 'role' ? (
                   <SketchySelect
@@ -164,6 +170,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                   />
                 )}
               </div>
+              {contentRule && (
               <div className="@min-[520px]:col-span-4 space-y-2">
                 <label htmlFor="rule-intensity" className="block text-lg font-bold opacity-80">Intensity</label>
                 <SketchyInput
@@ -178,9 +185,11 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                   textColor={themeColors.textColor}
                 />
               </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-4 pt-2 border-t border-current/5">
+            {(ruleUsesColor(newRule) || newRule.effect === "bracket") && <div className="grid grid-cols-1 @min-[420px]:grid-cols-2 gap-4 pt-2 border-t border-current/5">
+              {ruleUsesColor(newRule) && (
               <div className="space-y-2">
                 <label htmlFor="custom-color" className="block text-lg font-bold opacity-80">Custom Color</label>
                 <div className="flex gap-2 items-center">
@@ -204,6 +213,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                 </div>
               </div>
 
+              )}
               {newRule.effect === 'bracket' && (
                 <div className="space-y-2">
                   <label htmlFor="bracket-layout" className="block text-lg font-bold opacity-80">Bracket Layout</label>
@@ -220,15 +230,18 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                   />
                 </div>
               )}
-            </div>
+            </div>}
 
+            {contentRule && (
             <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1">
+              {settings.enableTextWrapping && (
               <SketchyCheckbox
                 checked={newRule.multiline !== false}
                 onChange={(checked) => { setNewRule((prev) => ({ ...prev, multiline: checked })); }}
                 label="Span multiple lines"
                 strokeColor={themeColors.strokeColor}
               />
+              )}
               <SketchyCheckbox
                 checked={!!newRule.rtl}
                 onChange={(checked) => { setNewRule((prev) => ({ ...prev, rtl: checked })); }}
@@ -236,6 +249,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                 strokeColor={themeColors.strokeColor}
               />
             </div>
+            )}
             </PanelSection>
           </PanelCard>
         </div>
@@ -267,9 +281,9 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold opacity-60 italic">
-                      <span>Intensity: {rule.intensity || 5}</span>
-                      {rule.rtl && <span>• RTL Reveal</span>}
-                      {rule.multiline === false && <span>• Single Line</span>}
+                      {contentEffect(rule.effect) && <span>Intensity: {rule.intensity || 5}</span>}
+                      {contentEffect(rule.effect) && rule.rtl && <span>• RTL Reveal</span>}
+                      {contentEffect(rule.effect) && settings.enableTextWrapping && rule.multiline === false && <span>• Single Line</span>}
                       {rule.effect === 'bracket' && (rule.brackets?.length ?? 0) > 0 && <span>• Brackets: {rule.brackets?.join(',')}</span>}
                     </div>
                   </div>

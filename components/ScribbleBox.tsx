@@ -971,12 +971,13 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
       }
 
       // Gradient fill
-      if (premium.fill && svgEl) {
+      if (premium.fill && svgEl && !paint?.layers.length) {
         const gradient = drawGradientFill(svgEl, { w: dims.w, h: dims.h }, premium.fill.colors, padding);
         if (gradient) {
           const baseShapeG = svg.querySelector('g[data-frame="0"] > [data-role="base"]');
-          if (baseShapeG) {
-            baseShapeG.setAttribute('fill', `url(#${gradient.getAttribute('id')})`);
+          const paper = baseShapeG?.querySelector(':scope > path');
+          if (baseShapeG && paper) {
+            paper.setAttribute('fill', `url(#${gradient.getAttribute('id')})`);
             baseShapeG.setAttribute('data-gradient', 'true');
           }
           if (premium.fill.type === 'cycle') {

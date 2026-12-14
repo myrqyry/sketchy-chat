@@ -1,7 +1,7 @@
 {
   "name": "scribblechat-overlay",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
@@ -21,7 +21,9 @@
     "test:chat-modes": "node scripts/check-chat-modes.mjs",
     "test:stage-simulator": "node scripts/check-stage-simulator.mjs",
     "test:print-materials": "node scripts/check-print-materials.mjs",
-    "test:event-artwork": "node scripts/check-event-artwork.mjs"
+    "test:event-artwork": "node scripts/check-event-artwork.mjs",
+    "test:message-spacing": "node scripts/check-message-spacing.mjs",
+    "test:contextual-settings": "node scripts/check-contextual-settings.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -142,6 +142,7 @@ export const RoughSvgWorkbench: React.FC = () => {
             <SketchyButton variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>Upload SVG</SketchyButton>
             <SketchyButton variant="primary" size="sm" onClick={() => { applySvg(draft, fileName); }}>Render SVG</SketchyButton>
           </div>
+          {showRough && <>
           <label className="block text-base font-bold" htmlFor="svg-lab-preset">Rough preset</label>
           <SketchySelect
             id="svg-lab-preset"
@@ -156,9 +157,10 @@ export const RoughSvgWorkbench: React.FC = () => {
             themeColors={themeColors}
           />
           <div className="space-y-2">
-            <h3 className="font-semibold">Rough settings — all 16</h3>
+            <h3 className="font-semibold">Rough settings</h3>
             <RoughSettingsFields value={options} onChange={updateOptions} />
           </div>
+          </>}
           <SketchyCard className="p-3">
             <details open>
               <summary className="cursor-pointer font-semibold text-sm">Icon appearance</summary>

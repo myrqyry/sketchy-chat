@@ -330,6 +330,7 @@
   pointer-events:none; display:grid; place-items:center; overflow:hidden;
 }
 .large-emote-art {display:grid;place-items:center;animation:large-emote-in .28s ease-out both;}
+.large-emote-art > div {display:grid;place-items:center;}
 .large-emote-art img,.large-emote-art svg {max-width:100%;object-fit:contain;}
 @keyframes large-emote-in {from {opacity:0;scale:.8;}to {opacity:1;scale:1;}}
 @media (prefers-reduced-motion:reduce){.large-emote-art{animation:none;}}

@@ -10,7 +10,7 @@
  */
 
 import React, { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { AppSettings, ChatMessage, DIMENSION_PRESETS, MessageRenderConfig } from './types';
+import { AppSettings, ChatMessage, DIMENSION_PRESETS, STROKE_DASH_PATTERNS, MessageRenderConfig } from './types';
 import ChatMessageItem from './components/ChatMessageItem';
 import { SketchyButton } from './components/SketchyUI';
 import {LargeEmoteDisplay} from './components/LargeEmoteDisplay';
@@ -77,6 +77,7 @@ const App: React.FC = () => {
     emoteStrokeWidth: s.settings.emoteStrokeWidth,
     badgeStrokeWidth: s.settings.badgeStrokeWidth,
     strokeLineDashOffset: s.settings.strokeLineDashOffset,
+    strokeDashPreset: s.settings.strokeDashPreset,
     customStrokeDash: s.settings.customStrokeDash,
     curveStepCount: s.settings.curveStepCount,
     curveFitting: s.settings.curveFitting,
@@ -162,6 +163,7 @@ const App: React.FC = () => {
   const renderConfig = useMemo<MessageRenderConfig>(() => {
     return {
       maxWidth: resolvedMaxWidth,
+      messageSpacing: visualFields.messageSpacing,
       emoteSizeMultiplier: visualFields.emoteSizeMultiplier,
       badgeSizeMultiplier: visualFields.badgeSizeMultiplier,
       textSizeMultiplier: visualFields.textSizeMultiplier,
@@ -184,7 +186,7 @@ const App: React.FC = () => {
       emoteStrokeWidth: visualFields.emoteStrokeWidth,
       badgeStrokeWidth: visualFields.badgeStrokeWidth,
       strokeLineDashOffset: visualFields.strokeLineDashOffset,
-      strokeLineDash: visualFields.customStrokeDash,
+      strokeLineDash: visualFields.strokeDashPreset === 'custom' ? visualFields.customStrokeDash : STROKE_DASH_PATTERNS[visualFields.strokeDashPreset],
 
       curveStepCount: visualFields.curveStepCount,
       curveFitting: visualFields.curveFitting,

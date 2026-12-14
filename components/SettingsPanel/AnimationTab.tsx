@@ -24,13 +24,13 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
             <SketchyCheckbox
               checked={settings.animateScribble}
               onChange={(checked) => { setSettings((s) => ({ ...s, animateScribble: checked })); }}
-              label="Animate"
+              label="Animate ink"
               strokeColor={themeColors.strokeColor}
               textColor={themeColors.textColor}
             />
           }
         >
-          <div className={`space-y-4 transition-opacity duration-300 ${settings.animateScribble ? 'opacity-100' : 'pointer-events-none opacity-40'}`}>
+          <div className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="entry-animation" className="block text-lg font-bold opacity-80 mb-1">Entry Animation</label>
               <SketchySelect
@@ -57,6 +57,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
               {selectedExitAnimation && <p className="text-lg opacity-60 italic leading-snug">{selectedExitAnimation.desc}</p>}
             </div>
 
+            {settings.animateScribble && (
             <div className="space-y-2">
               <label htmlFor="delete-animation" className="block text-lg font-bold opacity-80 mb-1">Deleted Messages</label>
               <SketchySelect
@@ -74,6 +75,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
               />
               <p className="text-sm opacity-60 leading-snug">Only individual moderator deletions. Bans and chat clears still remove immediately.</p>
             </div>
+            )}
 
             <SketchySlider
               label="Animation Speed"
@@ -89,9 +91,10 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
         </PanelSection>
       </div>
 
-      <div className={`space-y-6 transition-opacity duration-300 ${settings.animateScribble ? 'opacity-100' : 'pointer-events-none opacity-40'}`}>
-        <PanelSection title="Hand-Drawn Boil">
+      <div className="space-y-6">
+        <PanelSection title="Hand-Drawn Ink">
           <div className="space-y-4">
+            {settings.animateScribble && (
               <div className="space-y-1">
               <SketchySlider
                 label={`Ink Boil Intensity: ${String(settings.boilIntensity)}`}
@@ -105,7 +108,9 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
               />
               <p className="text-lg opacity-60 leading-relaxed">Cycles alternate hand-drawn outlines. The text and bubble surface stay fixed.</p>
             </div>
+            )}
 
+            {settings.animateScribble && settings.boilIntensity > 0 && (
             <div className="space-y-1">
               <SketchySlider
                 label={`Per-Message Variation: ${settings.boilFrequency.toFixed(1)}`}
@@ -119,6 +124,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
               />
               <p className="text-lg opacity-60 leading-relaxed">Randomizes animation speed per message. Higher = more variety between messages.</p>
             </div>
+            )}
 
             <div className="space-y-1">
               <SketchySlider
@@ -138,10 +144,10 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
           </div>
         </PanelSection>
 
-        <PanelCard className="mt-auto">
+        {settings.animateScribble && <PanelCard className="mt-auto">
           <PanelText className="mb-1 font-bold opacity-80" >💡 Pro Tip</PanelText>
           <PanelText className="text-base opacity-70 italic">Lower boil intensity and higher variation often looks more "professional" while maintaining the hand-drawn aesthetic.</PanelText>
-        </PanelCard>
+        </PanelCard>}
       </div>
     </div>
   );
