@@ -3,6 +3,7 @@ import {MessageContent} from './ChatMessageItem';
 import type {MessageRenderConfig} from '../types';
 import type {LargeEmoteRequest} from '../utils/largeEmoteCommand';
 import {getThemeColors} from '../utils/colors';
+import { resolveMaterialColors } from '../utils/printMaterials';
 import {useSketchyImages} from '../hooks/useSketchyImages';
 
 export function LargeEmoteDisplay({request,config,onReady}:{request:LargeEmoteRequest;config:MessageRenderConfig;onReady:(id:string)=>void}){
@@ -16,7 +17,7 @@ export function LargeEmoteDisplay({request,config,onReady}:{request:LargeEmoteRe
     const observer=new ResizeObserver(measure);observer.observe(region);return ()=>observer.disconnect();
   },[]);
   const node=request.emote;
-  const colors=getThemeColors(config.themeColor,{useUserColorBoxes:config.userColorMessageBoxes,userAccentColor:request.message.color,username:request.message.username});
+  const colors=resolveMaterialColors(getThemeColors(config.themeColor,{useUserColorBoxes:config.userColorMessageBoxes,userAccentColor:request.message.color,username:request.message.username}),config.printMaterial,config.printMaterialPalette,config.userColorMessageBoxes || (config.sevenTVPaintsEnabled && Boolean(request.message.sevenTVPaint?.layers.length)));
   const urls=useMemo(()=>[...(node.isLocalSticker?[]:[node.src]),...(node.overlays?.map(layer=>layer.src)??[])],[node]);
   const options=useMemo(()=>({
     optimizeLongEmotes:config.optimizeLongEmotes,emoteFrameThreshold:config.emoteFrameThreshold,

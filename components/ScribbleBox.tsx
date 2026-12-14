@@ -38,6 +38,7 @@ import { buildArcMessagePath, buildCloudMessagePath, buildEllipseMessagePath, bu
 import { buildContinuousMessageOutline, buildMessageShapePath } from '../utils/messageShapeOutline';
 import { BubblePaintSurface } from './BubblePaintSurface';
 import { applyOutlinePaint } from '../utils/paintOutline';
+import { createMaterialLayer } from '../utils/printMaterials';
 import {
   drawGlowFilter,
   drawGradientFill,
@@ -448,7 +449,8 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
   // Layout
   padding = 4,
   borderRadius = 0,
-  messageShape = 'rectangle',
+  messageShape: baseMessageShape = 'rectangle',
+  printMaterial = 'sketch',
 
   // Dimensions
   maxWidth,
@@ -481,6 +483,26 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
   const isDrawingRef = useRef(false);
   const [drawKey, forceDraw] = useReducer(x => x + 1, 0);
   const [dimensions, setDimensions] = useState({ w: 0, h: 0 });
+
+  // Shape cycling owns its clock independently of SVG geometry rebuilds.
+  // Every active shape drives the same paper, ink, shadow and paint paths.
+  const morphShapeKey = premium?.borderMorph?.shapes.join('|') ?? '';
+  const morphShapes = useMemo(() => morphShapeKey === '' ? [] : morphShapeKey.split('|') as MessageShape[], [morphShapeKey]);
+  const morphInterval = premium?.borderMorph?.interval ?? 0;
+  const morphEnabled = morphShapes.length >= 2 && Number.isFinite(morphInterval) && morphInterval > 0;
+  const [morphShape, setMorphShape] = useState<MessageShape | undefined>();
+  const messageShape = morphEnabled
+    ? (morphShape !== undefined && morphShapes.includes(morphShape) ? morphShape : morphShapes[0])
+    : baseMessageShape;
+  const premiumKey = JSON.stringify(premium ?? null);
+  useEffect(() => {
+    setMorphShape(morphEnabled ? morphShapes[0] : undefined);
+    if (!morphEnabled) return;
+    return startBorderMorph(morphShapes, Math.max(.05, morphInterval), shape => {
+      if (!document.hidden && !(typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) setMorphShape(shape);
+    });
+  }, [morphShapes, morphInterval, morphEnabled]);
+
 
   // Stable string keys for array deps to prevent identity-triggered re-renders
   const strokeLineDashKey = strokeLineDash.join(',');
@@ -611,7 +633,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
     // doodle) and re-randomizes nothing useful (seed is already fixed).
     // On color-only changes we instead patch stroke/fill attributes in place.
     const geometryKey = [
-      dims.w, dims.h, messageShape, padding, drawKey,
+      dims.w, dims.h, messageShape, padding, drawKey, premiumKey,
       roughOptions.roughness, roughOptions.bowing, roughOptions.strokeWidth,
       roughOptions.fillStyle, roughOptions.fillWeight, roughOptions.hachureAngle,
       roughOptions.hachureGap, roughOptions.fillShapeRoughnessGain,
@@ -969,17 +991,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
         drawParticles(svgEl, { w: dims.w, h: dims.h }, premium.particles, baseSeed, padding);
       }
 
-      // Border morph — shape cycling only; no forceDraw to avoid killing/recreating the interval
-      if (premium.borderMorph && premium.borderMorph.shapes.length >= 2) {
-        const cleanup = startBorderMorph(
-          premium.borderMorph.shapes,
-          premium.borderMorph.interval,
-          (_shape) => {
-            // Border morph handled by premiumEffects interval; no redraw needed
-          },
-        );
-        premiumAnimsRef.current.push(cleanup);
-      }
+
     }
 
     // === GSAP ANIMATIONS ===
@@ -1131,6 +1143,25 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
       const frames = Array.from(svg.querySelectorAll<SVGGElement>('g[data-frame]'));
       frames.forEach((f) => { applyColorsToFrame(f, { outlineColor, strokeColor, messageFill }); });
     }
+    // The static surface is separate from paired boil frames and never touches text or emotes.
+    svg.querySelectorAll('[data-role="texture"]').forEach(texture => { texture.setAttribute('opacity', printMaterial === 'sketch' ? '0.18' : '0.055'); });
+    const frame = svg.querySelector('g[data-frame="0"]');
+    if (frame) {
+      const materialSeed = resolveStableSeed(seed, dims.w, dims.h);
+      const path = buildMessageShapePath(dims.w, dims.h, messageShape, padding, materialSeed);
+      const materialKey = JSON.stringify([printMaterial, path, strokeColor, fillColor || backgroundColor, materialSeed]);
+      const previous = frame.querySelector('[data-print-material]');
+      if (previous?.getAttribute('data-material-key') !== materialKey) {
+        previous?.remove();
+        const layer = createMaterialLayer(printMaterial, path, paintId + '-material', strokeColor, fillColor || backgroundColor, materialSeed);
+        if (layer) {
+          layer.setAttribute('data-material-key', materialKey);
+          const base = frame.querySelector(':scope > [data-role="base"]');
+          if (base) base.after(layer);
+          else frame.prepend(layer);
+        }
+      }
+    }
     if(paint?.layers.length){
       Array.from(svg.querySelectorAll<SVGGElement>('[data-role="outline"]')).forEach((outline,index)=>{
         applyOutlinePaint(outline,paint,paintId+'-'+String(index),dims.w,dims.h,outlineColor);
@@ -1144,7 +1175,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
     animationSpeed, variationIntensity, doodles, doodleStyle, doodleDensity,
     showShadow, shadowIntensity, showTail, tailPosition, padding, seed,
     strokeColor, messageShape, drawKey, dimensions,
-    outlineColor, premium, paint, paintId,
+    outlineColor, premium, premiumKey, paint, paintId, printMaterial,
     strokeLineDashKey, fillLineDashKey,
     strokeWidth, roughness, bowing,
     disableMultiStroke, disableMultiStrokeFill, preserveVertices,
@@ -1156,7 +1187,11 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
   // Note: maxWidth is intentionally NOT in containerStyles — it's applied via outerStyle
   // on the outermost div. Adding it here would create double-constraint with the outer wrapper.
   const containerStyles = useMemo(() => {
-    const inset = getShapeContentInset(messageShape ?? 'rectangle', dimensions.w, dimensions.h, padding);
+    const shapes = morphEnabled ? morphShapes : [messageShape];
+    const inset = shapes.reduce((largest, shape) => {
+      const next = getShapeContentInset(shape, dimensions.w, dimensions.h, padding);
+      return { px: Math.max(largest.px, next.px), py: Math.max(largest.py, next.py) };
+    }, { px: 0, py: 0 });
     const styles: React.CSSProperties = {
       padding: `${String(inset.py)}px ${String(inset.px)}px`,
     };
@@ -1167,12 +1202,12 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
     if (maxHeight !== undefined) {
       styles.maxHeight = `${String(maxHeight)}px`;
       styles.overflow = 'hidden';
-    } else if (messageShape !== 'rectangle') {
+    } else if (shapes.some(shape => shape !== 'rectangle')) {
       styles.overflow = 'hidden';
     }
     
     return styles;
-  }, [padding, minWidth, maxHeight, dimensions, messageShape]);
+  }, [padding, minWidth, maxHeight, dimensions, messageShape, morphEnabled, morphShapes]);
 
   const outerStyle = useMemo<React.CSSProperties>(() => {
     const s: React.CSSProperties = {};

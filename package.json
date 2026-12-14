@@ -1,7 +1,7 @@
 {
   "name": "scribblechat-overlay",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
@@ -18,7 +18,10 @@
     "postinstall": "node scripts/setup-vtracer-wasm.cjs",
     "build:pages": "node scripts/generate-noto-emoji.mjs && vite build --mode pages",
     "test:paint-bubbles": "node scripts/check-paint-bubbles.mjs",
-    "test:chat-modes": "node scripts/check-chat-modes.mjs"
+    "test:chat-modes": "node scripts/check-chat-modes.mjs",
+    "test:stage-simulator": "node scripts/check-stage-simulator.mjs",
+    "test:print-materials": "node scripts/check-print-materials.mjs",
+    "test:event-artwork": "node scripts/check-event-artwork.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -35,6 +35,7 @@ import { FFZ_EFFECT_FLAGS } from '../utils/ffzModifiers';
 import { badgeImageUrl } from '../utils/viewerBadges';
 import { PaintedUsername } from './PaintedUsername';
 import { getThemeColors } from '../utils/colors';
+import { resolveMaterialColors } from '../utils/printMaterials';
 import { useSketchyImages } from '../hooks/useSketchyImages';
 import { fitSketchyDimensions } from '../utils/sketchyImage';
 import { seededRandom } from '../utils/seededRandom';
@@ -420,6 +421,8 @@ const ChatMessageItem: React.FC<Props> = ({
     shadowIntensity,
     messageTailEnabled,
     messageShape,
+    printMaterial,
+    printMaterialPalette,
     sketchyEmotes,
     sketchyBadges,
     optimizeLongEmotes,
@@ -486,12 +489,12 @@ const ChatMessageItem: React.FC<Props> = ({
 
   // Theme-based colors
   const { backgroundColor, strokeColor, textColor, accentColor } = useMemo(() => {
-    return getThemeColors(themeColor, {
+    return resolveMaterialColors(getThemeColors(themeColor, {
       useUserColorBoxes: userColorMessageBoxes,
       userAccentColor: message.color,
       username: message.username,
-    });
-  }, [message.color, message.username, themeColor, userColorMessageBoxes]);
+    }), printMaterial, printMaterialPalette, userColorMessageBoxes || (sevenTVPaintsEnabled && Boolean(message.sevenTVPaint?.layers.length)));
+  }, [message.color, message.username, themeColor, userColorMessageBoxes, printMaterial, printMaterialPalette, sevenTVPaintsEnabled, message.sevenTVPaint]);
 
   const emoteUrls = useMemo(() =>
     Array.from(new Set(
@@ -1064,7 +1067,7 @@ const ChatMessageItem: React.FC<Props> = ({
              ref={usernameRef}
              text={message.username}
              fontSize={13 * textSizeMultiplier}
-             color={userColorMessageBoxes ? strokeColor : (message.color || strokeColor)}
+             color={userColorMessageBoxes || (printMaterial !== undefined && printMaterial !== "sketch" && printMaterialPalette !== false) ? strokeColor : (message.color || strokeColor)}
              paint={sevenTVPaintsEnabled ? message.sevenTVPaint : undefined}
            />
         </div>
@@ -1132,6 +1135,7 @@ const ChatMessageItem: React.FC<Props> = ({
           showTail={messageTailEnabled || chatMode === 'bubble' || chatMode === 'comic'}
           tailPosition={chatMode === 'comic' ? 'bottom' : 'left'}
           messageShape={messageShape}
+          printMaterial={printMaterial}
           padding={shapePadding}
           maxWidth={resolvedMessageMaxWidth}
           minWidth={resolvedMessageMinWidth}

@@ -241,6 +241,7 @@ export const toSketchySystemEvent = (
       user: recipient,
       message: notification?.systemMessage || `${user} gifted a sub to ${recipient}!`,
       recipient,
+      gifter: user,
       count,
     };
   }

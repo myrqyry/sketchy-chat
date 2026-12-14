@@ -34,6 +34,8 @@ function buildPreviewConfig(settings: AppSettings): MessageRenderConfig {
     shadowIntensity: settings.shadowIntensity,
     messageTailEnabled: settings.messageTailEnabled,
     messageShape: settings.messageShape,
+    printMaterial: settings.printMaterial,
+    printMaterialPalette: settings.printMaterialPalette,
     maxWidth: settings.customMessageWidth,
     doodleEnabled: false,
     doodleDensity: 3,

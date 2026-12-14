@@ -248,6 +248,13 @@ describe('chatbusAdapter', () => {
       },
     };
     expect(toSketchySystemEvent(giftChild, 'alert-3')).toBeNull();
+    const directGift: ChatEvent = {
+      ...giftChild,
+      data: {kind:'chat-notification', noticeType:'sub_gift', event:{sub_gift:{recipient_user_name:'Recipient'}}},
+    };
+    expect(toSketchySystemEvent(directGift, 'alert-4')).toMatchObject({
+      type:'subgift', user:'Recipient', recipient:'Recipient', gifter:'Gifter', count:1,
+    });
   });
 
   it('removes the banned or timed-out viewer from the Chatbus target identity, not only data fields', () => {

@@ -3,6 +3,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { SystemEvent, AppSettings } from '../types';
 import ScribbleBox from './ScribbleBox';
+import { EventArtwork, hasEventArtwork } from './EventArtwork';
 
 const ALERT_DISPLAY_DURATION_MS = 6000;
 const ALERT_ROUGHNESS_OFFSET = 1;
@@ -44,7 +45,7 @@ export const AlertDisplay: React.FC<AlertDisplayProps> = memo(({ alert, settings
   const alertRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
-    if (alert && alertRef.current) {
+    if (alert && !hasEventArtwork(alert.type) && alertRef.current) {
       if (gsap.effects.sketchyAlert) {
          gsap.effects.sketchyAlert(alertRef.current, { type: alert.type });
       }
@@ -52,6 +53,9 @@ export const AlertDisplay: React.FC<AlertDisplayProps> = memo(({ alert, settings
   }, [alert]);
 
   if (!alert) return null;
+  if (hasEventArtwork(alert.type)) {
+    return <div className="event-alert-anchor"><EventArtwork key={alert.id} event={alert} settings={settings}/></div>;
+  }
 
   return (
     <div ref={alertRef} className="fixed top-12 left-1/2 -translate-x-1/2 z-45">

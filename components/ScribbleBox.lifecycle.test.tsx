@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, waitFor, cleanup } from '@testing-library/react';
+import { render, waitFor, cleanup, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import gsap from 'gsap';
 
@@ -23,6 +23,44 @@ describe('Sketchy message bubble lifecycle', () => {
     cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('cycles the actual paper and ink silhouette without restarting the message reveal', async () => {
+    const view = render(<ScribbleBox seed={42} animated boilIntensity={0}
+      premium={{ borderMorph: { shapes: ['rectangle', 'diamond', 'ellipse'], interval: .05 } }}>
+      Shape cycling
+    </ScribbleBox>);
+    const path = () => view.container.querySelector('[data-role="base"] > path')?.getAttribute('d');
+    await waitFor(() => { expect(path()).toBeTruthy(); });
+    const first = path();
+    const content = view.getByText('Shape cycling');
+    const originalPadding = content.style.padding;
+    const reveals = mocked.reveal.mock.calls.length;
+    await waitFor(() => { expect(path()).not.toBe(first); });
+    const second = path();
+    await waitFor(() => { expect(path()).not.toBe(second); });
+    expect(content.style.padding).toBe(originalPadding);
+    expect(mocked.reveal).toHaveBeenCalledTimes(reveals);
+    view.unmount();
+  });
+
+  it('stops cycling and restores the ordinary shape when morph is disabled', () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(<ScribbleBox seed={42} messageShape="rounded"
+        premium={{ borderMorph: { shapes: ['rectangle', 'ellipse'], interval: 1 } }}>Shape</ScribbleBox>);
+      const path = () => view.container.querySelector('[data-role="base"] > path')?.getAttribute('d');
+      const first = path();
+      expect(first).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(path()).not.toBe(first);
+      view.rerender(<ScribbleBox seed={42} messageShape="rounded">Shape</ScribbleBox>);
+      const restored = path();
+      expect(restored).not.toBe(first);
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(path()).toBe(restored);
+      view.unmount();
+    } finally { vi.useRealTimers(); }
   });
 
   it('colors the original rough outline with layered paints and updates them without replacing ink geometry',async()=>{

@@ -39,6 +39,9 @@ import { resolveMessageSpacing } from './utils/messageSpacing';
 import { resolveChatExitEdgeFade } from './utils/chatExitEdgeFade';
 
 import { PREVIEW_MESSAGE, PREVIEW_BADGES } from './utils/previewArtwork';
+import { useStageSimulator } from './hooks/useStageSimulator';
+import { StageControls } from './components/StageControls';
+import { SettingsThemeProvider } from './components/SettingsPanel/SettingsThemeContext';
 
 const App: React.FC = () => {
   // The store and app share the same one-shot URL parse.
@@ -97,6 +100,8 @@ const App: React.FC = () => {
     shadowEnabled: s.settings.shadowEnabled,
     shadowIntensity: s.settings.shadowIntensity,
     messageShape: s.settings.messageShape,
+    printMaterial: s.settings.printMaterial,
+    printMaterialPalette: s.settings.printMaterialPalette,
     userColorMessageBoxes: s.settings.userColorMessageBoxes,
     sevenTVPaintsEnabled: s.settings.sevenTVPaintsEnabled,
     sketchyEmotes: s.settings.sketchyEmotes,
@@ -209,6 +214,8 @@ const App: React.FC = () => {
       shadowEnabled: visualFields.shadowEnabled,
       shadowIntensity: visualFields.shadowIntensity,
       messageShape: visualFields.messageShape,
+      printMaterial: visualFields.printMaterial,
+      printMaterialPalette: visualFields.printMaterialPalette,
       userColorMessageBoxes: visualFields.userColorMessageBoxes,
       sevenTVPaintsEnabled: visualFields.sevenTVPaintsEnabled,
       sketchyEmotes: visualFields.sketchyEmotes,
@@ -245,7 +252,7 @@ const App: React.FC = () => {
     return cleanupMonitoring;
   }, []);
 
-  useSettingsPersistence(settings);
+  useSettingsPersistence(settings, urlParams.style === undefined && urlParams.styleInvalid !== true);
 
   const {
     connected,
@@ -266,6 +273,11 @@ const App: React.FC = () => {
     handleDisconnect: disconnectChat,
     handleExpire
   } = useSketchyChat(settings);
+
+  const stageAllowed = settingsOpen && !connected && connectionState !== 'connecting';
+  const stage = useStageSimulator(stageAllowed, visualSettings);
+  const stageMessages = useMemo(() => [...stage.retiring, ...stage.messages], [stage.retiring, stage.messages]);
+  const stageRetiringIds = useMemo(() => new Set(stage.retiring.map(message => message.id)), [stage.retiring]);
 
   // Keep expiring entries mounted so their existing GSAP exit can finish.
   // Retirement is bounded by maxMessages and does not affect active chat stats.
@@ -401,9 +413,11 @@ const App: React.FC = () => {
             : 'transparent',
         }}
       >
-        <div className={`chat-board ${connected || settingsOpen ? 'chat-board-live' : ''} ${settingsOpen ? 'chat-preview' : ''} ${visualSettings.chatMode === 'horizontal' ? 'chat-board-horizontal' : ''}`} ref={chatBoardRef} >
+        <div className={`chat-board ${connected || settingsOpen ? 'chat-board-live' : ''} ${settingsOpen ? 'chat-preview' : ''} ${visualSettings.chatMode === 'horizontal' ? 'chat-board-horizontal' : ''}`} ref={chatBoardRef} data-stage-background={stage.active ? stage.background : undefined} >
           {/* === ALERT COMPONENT === */}
-          <AlertDisplay alert={alert} settings={settings} />
+          {!stage.active && <AlertDisplay alert={alert} settings={settings} />}
+          {settingsOpen && <SettingsThemeProvider value={themeColors}><StageControls stage={stage} allowed={stageAllowed} /></SettingsThemeProvider>}
+          {stage.active && stage.alert && <div className="stage-alert"><AlertDisplay alert={stage.alert} settings={visualSettings} /></div>}
 
           {/* === CONNECTION STATUS === */}
           {connected && (
@@ -425,7 +439,8 @@ const App: React.FC = () => {
             onClose={handleCloseSettings}
           />
 
-          {largeEmote&&<LargeEmoteDisplay key={largeEmote.message.id} request={largeEmote} config={renderConfig} onReady={markLargeEmoteReady}/>}
+          {stage.active && stage.largeEmote && <LargeEmoteDisplay key={stage.largeEmote.message.id} request={stage.largeEmote} config={renderConfig} onReady={stage.markLargeEmoteReady}/>}
+          {!stage.active&&largeEmote&&<LargeEmoteDisplay key={largeEmote.message.id} request={largeEmote} config={renderConfig} onReady={markLargeEmoteReady}/>}
           {/* === MESSAGE LIST === */}
           <div
             ref={messageViewportRef}
@@ -439,7 +454,7 @@ const App: React.FC = () => {
           >
             <div
               aria-live="polite"
-              aria-label="Chat messages"
+              aria-label={stage.active ? "Simulated chat messages" : "Chat messages"}
               className={`message-stack ${
                 visualSettings.chatMode === 'horizontal'
                   ? 'horizontal-gap'
@@ -453,7 +468,7 @@ const App: React.FC = () => {
                 gap: resolveMessageSpacing(visualSettings.chatMode, visualSettings.messageSpacing) + 'px',
               }}
             >
-              {settingsOpen && renderedMessages.length === 0 && (
+              {settingsOpen && !stage.active && renderedMessages.length === 0 && (
                 <div className="chat-preview-sample" data-chat-preview-sample aria-hidden="true">
                   <div className="chat-preview-sample-label">Sample · not live</div>
                   <ChatMessageItem
@@ -466,14 +481,14 @@ const App: React.FC = () => {
                   />
                 </div>
               )}
-              {renderedMessages.map(msg => (
+              {(stage.active ? stageMessages : renderedMessages).map(msg => (
                 <ChatMessageItem
                   key={msg.id}
                   message={msg}
-                  retiring={retiringIds.has(msg.id)}
-                  badgesMap={badges}
+                  retiring={(stage.active ? stageRetiringIds : retiringIds).has(msg.id)}
+                  badgesMap={stage.active ? PREVIEW_BADGES : badges}
                   renderConfig={renderConfig}
-                  onExpire={handleExpire}
+                  onExpire={stage.active ? stage.expire : handleExpire}
                   hideAfter={visualSettings.hideAfter}
                   triggerRules={visualSettings.triggerRules}
                   chatMode={visualSettings.chatMode}

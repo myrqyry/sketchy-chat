@@ -3,6 +3,8 @@ import React from 'react';
 import type { ImageRoughSettings } from './vendor/svg-roughifier/src/roughSettings';
 import type { Badge } from '@myrqyry/chatbus';
 
+export type PrintMaterial = 'sketch' | 'risograph' | 'linocut' | 'cyanotype' | 'xerox' | 'collage';
+
 export interface LocalSticker { code: string; url: string }
 
 export interface EmoteEntry {
@@ -115,6 +117,7 @@ export interface SystemEvent {
   count?: number;
   streakMonths?: number;
   recipient?: string;
+  gifter?: string;
   rewardName?: string;
 }
 
@@ -400,6 +403,8 @@ export interface MessageRenderConfig {
   shadowEnabled: boolean;
   shadowIntensity: number;
   messageShape: MessageShape;
+  printMaterial?: PrintMaterial;
+  printMaterialPalette?: boolean;
   userColorMessageBoxes: boolean;
   sevenTVPaintsEnabled: boolean;
   sketchyEmotes: boolean;
@@ -508,6 +513,8 @@ export interface AppSettings {
   shadowEnabled: boolean;       // Drop shadow
   shadowIntensity: number;      // 1-10
   messageShape: MessageShape;
+  printMaterial: PrintMaterial;
+  printMaterialPalette: boolean;
   userColorMessageBoxes: boolean;
   sevenTVPaintsEnabled: boolean;
   sketchyEmotes: boolean;
@@ -612,6 +619,7 @@ export interface ScribbleBoxProps {
   padding?: number;
   borderRadius?: number;
   messageShape?: MessageShape;
+  printMaterial?: PrintMaterial;
 
   // Dimensions
   maxWidth?: number;        // Maximum width constraint

@@ -6,8 +6,11 @@
 
 import { AppSettings, type ChatSourcePlatform } from '../types';
 import { normalizeYouTubeVideoId } from './chatSource';
+import { decodePortableStyle } from './portableStyle';
 
 export interface UrlParameters {
+  style?: ReturnType<typeof decodePortableStyle>;
+  styleInvalid?: boolean;
   platform?: ChatSourcePlatform;
   channel?: string;
   video?: string;
@@ -29,7 +32,11 @@ export function parseUrlParameters(): UrlParameters {
   try {
     const params = new URLSearchParams(window.location.search);
 
+    const encodedStyle = new URLSearchParams(window.location.hash.slice(1)).get('style');
+    const style = encodedStyle === null ? undefined : decodePortableStyle(encodedStyle);
     return {
+      style,
+      styleInvalid: encodedStyle !== null && !style ? true : undefined,
       platform: params.has('platform') && ['twitch','kick','youtube'].includes(params.get('platform') ?? '')
         ? params.get('platform') as ChatSourcePlatform
         : undefined,
@@ -68,7 +75,7 @@ export function parseUrlParameters(): UrlParameters {
  * Preserves all values not explicitly present in URL
  */
 export function applyUrlOverrides(settings: AppSettings, params: UrlParameters): AppSettings {
-  const result = { ...settings };
+  const result = { ...settings, ...params.style };
 
   if (params.platform) result.platform = params.platform;
   else if (params.video) result.platform = 'youtube';
@@ -115,8 +122,9 @@ function sanitizeThemeColor(color: string): string | undefined {
  * Track URL parameter usage for debug reporting
  */
 export function logUrlParameters(params: UrlParameters): void {
+  if (params.styleInvalid === true) console.warn('Invalid OBS style link; using saved settings.');
   const active = Object.entries(params)
-    .filter(([_k, v]) => v !== undefined)
+    .filter(([k, v]) => k !== 'style' && v !== undefined)
     .map(([k, v]) => `${k}=${v}`);
 
   if (active.length > 0) {

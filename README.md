@@ -10,7 +10,7 @@ of another generic chat widget.
 [Alternative Vercel host](https://sketchy-chat.vercel.app/?settings=true) ·
 [Report an issue](https://github.com/myrqyry/sketchy-chat/issues)
 
-> **Public beta (v0.1.0).** The browser overlay is usable now. Provider
+> **Public beta (v0.2.0).** The browser overlay is usable now. Provider
 > connections and embedded OBS browser behavior may vary; feedback is welcome.
 
 ![Sketchy Chat settings and synthetic chat preview](docs/images/settings-preview.png)
@@ -22,8 +22,8 @@ of another generic chat widget.
 3. Customize the layout, colors, ink, animations and annotations in settings.
 4. Apply your settings and use **Copy OBS URL**. Add that URL as a Browser Source
    in OBS, set its dimensions and position it in your scene.
-5. Connect to chat and check the overlay before going live. Settings are saved in
-   the browser profile; configure and apply them in the OBS browser when needed.
+5. Connect to chat and check the overlay before going live. Appearance settings travel with the copied URL; local-only assets and rules
+   remain in the browser profile.
 
 Twitch and Kick can connect without a login. Hosted YouTube Live requires a
 restricted YouTube Data API key configured by the deployment operator; local
@@ -42,6 +42,26 @@ required by the artwork renderer.
 - **Third-party emotes:** BTTV, FFZ and 7TV, including live 7TV updates and paints.
 - **Local customization:** [local stickers](docs/LOCAL_STICKERS.md),
   [SVG Lab](docs/SVG_ROUGH_LAB.md), saved presets and chat history export.
+
+### Portable appearance and presets
+
+**Copy OBS URL** also includes a versioned, size-bounded style snapshot in the URL fragment. Layout, typography, colors, message ink, emote/badge ink and animation settings travel with the link, including values that match the defaults. Paste into a separate browser profile or OBS without repeating these controls. Local stickers, custom trigger rules, premium effects, editor theme and credentials are not included. The snapshot is source-specific and does not overwrite the receiving browser profile; edit the appearance and copy a new URL to update it. Legacy links without a style fragment continue to use the receiving profile. Malformed or unsupported snapshots are ignored with a browser-console warning. A snapshot is not encrypted; share links only as intended.
+
+Use **Settings Presets → Export JSON** to save the current editor appearance as a readable versioned file, including local PNG stickers, custom annotation rules and premium settings. **Import JSON** validates the complete file (maximum 2 MB) and loads it into the draft editor without changing the current channel or provider. Apply or OK commits the imported appearance; Cancel discards it. No account credentials or editor theme are exported. Files can contain custom usernames or other trigger text and embedded artwork; review before sharing. Loading a file does not automatically update previously copied OBS links.
+
+### Print materials
+
+In Basic → Appearance & Doodles, choose Original sketch, Risograph, Linocut, Cyanotype, Photocopied zine or Paper collage. Each print material adds a bounded, static SVG repeat tile and a distinct edge treatment clipped to the canonical bubble silhouette. The original Rough ink remains editable, with a lighter underlying hatch so it does not compete with the print texture. Material colors are optional; user-color bubbles and active provider paint retain their existing color treatment. Text, badge and emote silhouettes are not filtered or clipped by the material layer. Material selection and palette preference travel in version-two OBS URLs and JSON presets; version-one links/files continue to load as Original sketch. The offline stage is useful for comparing materials across modes and backdrops. Run `pnpm test:print-materials` to exercise the real editor and an independent receiving browser.
+
+### Event artwork
+
+New subscriptions and renewals issue a letterpress membership ticket with cut edges, perforation, registration marks and a stamped ink seal. Renewals show the month count only when supplied. Raids unfold a layered cut-paper community newspaper with pennants, an incoming-channel headline and the supplied viewer count. Gifted subscriptions and community gifts arrive as addressed postal stationery: an illustrated postage stamp, opening envelope, postal cancellation and a letter that rises into view. Direct gifts preserve the actual sender and recipient separately; community gifts use the supplied total. These are separate authored compositions, not recolored message bubbles. Sketchy Chat renders their borders, hatching, seals, pennants, envelope folds, stamps, postmarks and doodles as independently seeded Rough.js ink drawings. One shared event clock switches all ink layers together; the paper and handwritten HTML text stay stationary after entry. Disabling Animate Scribble or selecting reduced motion retains a static hand-drawn image. All three compositions use the same live and offline alert path, respect Animate Scribble and reduced motion, and retain the six-second alert lifetime. The other alert types retain their existing renderer until a dedicated treatment is ready. Use the Sub, Resub, Raid, Gift and Community gift stage buttons to preview them. The compact overlay prioritizes event artwork over the temporary connection toast. Run `pnpm test:event-artwork` for the Chromium interaction and compact-source checks.
+
+### Offline stage simulator
+
+Open Settings while disconnected, then select **Simulate chat** above the preview. The stage uses the actual chat renderer with your draft settings: switch between all six modes, add individual messages, generate an eight-message burst, or play/pause a stream of synthetic messages. Test deletion, subscription/renewal/raid alerts, and the large-emote area. Choose a theme, light, dark or checkerboard backdrop to check contrast without changing the exported overlay.
+
+Stage messages and assets are local fixtures, separate from provider chat and exported history. The simulator stops and clears on connecting or closing settings; it is never included in the OBS-only view. Playback is a fixed sample cadence, not a network-load benchmark. Use `pnpm test:stage-simulator` for a real Chromium check (provider transport replaced by the local test fixture).
 
 ### Choose a chat mode
 

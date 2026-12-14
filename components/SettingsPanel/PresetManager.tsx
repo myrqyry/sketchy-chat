@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { AppSettings } from '../../types';
 import {normalizeEmoteFrameThreshold} from '../../utils/emoteFramePolicy';
 import { DEFAULT_SETTINGS } from './constants';
@@ -7,6 +7,8 @@ import { SketchyCard } from '../SketchyCard';
 import {normalizeAnimationPreset,normalizeExitAnimation} from '../../utils/animationCuration';
 import { normalizeRoughSettings, getPresetRoughSettings } from '../../vendor/svg-roughifier/src/roughSettings';
 import { mergeLegacyBadgeSettings } from '../../utils/imageRoughProfiles';
+import { normalizePrintMaterial } from '../../utils/printMaterials';
+import { decodePortablePreset, encodePortablePreset, MAX_PRESET_BYTES } from '../../utils/portablePreset';
 
 const PRESETS_KEY = 'sketchy-chat-presets:v1';
 
@@ -163,6 +165,40 @@ export const PresetManager: React.FC<PresetManagerProps> = ({
 }) => {
   const [presets, setPresets] = useState<SavedPreset[]>(() => getPresets());
   const [presetName, setPresetName] = useState('');
+  const [fileStatus, setFileStatus] = useState('');
+  const [fileBusy, setFileBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const handleExport = () => {
+    try {
+      const text = encodePortablePreset(settings);
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'sketchy-chat-preset.json';
+      anchor.click();
+      setTimeout(() => { URL.revokeObjectURL(url); }, 100);
+      setFileStatus('Preset exported.');
+    } catch (error) {
+      setFileStatus(error instanceof Error ? error.message : 'Could not export preset.');
+    }
+  };
+
+  const handleImport = async (file: File) => {
+    setFileBusy(true);
+    try {
+      if (file.size > MAX_PRESET_BYTES) throw new Error('Preset exceeds the 2 MB limit.');
+      const imported = decodePortablePreset(await file.text(), settings);
+      onLoad(imported);
+      setFileStatus('Preset loaded into the editor. Apply to save changes.');
+    } catch (error) {
+      setFileStatus(error instanceof Error ? error.message : 'Could not import preset.');
+    } finally {
+      setFileBusy(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
 
   const handleSave = () => {
     if (!presetName.trim()) return;
@@ -192,6 +228,8 @@ export const PresetManager: React.FC<PresetManagerProps> = ({
     onLoad({
       ...DEFAULT_SETTINGS,
       ...presetSettings,
+      printMaterial: normalizePrintMaterial(presetSettings.printMaterial),
+      printMaterialPalette: typeof presetSettings.printMaterialPalette === "boolean" ? presetSettings.printMaterialPalette : true,
       optimizeLongEmotes: typeof presetSettings.optimizeLongEmotes === 'boolean' ? presetSettings.optimizeLongEmotes : DEFAULT_SETTINGS.optimizeLongEmotes,
       emoteFrameThreshold: normalizeEmoteFrameThreshold(presetSettings.emoteFrameThreshold),
       emoteRoughness: presetSettings.emoteRoughness ?? 2.7,
@@ -233,6 +271,15 @@ export const PresetManager: React.FC<PresetManagerProps> = ({
         </div>
         <SketchyButton onClick={handleSave} size="sm" variant="default">Save Current</SketchyButton>
       </div>
+
+      <div className="flex flex-wrap gap-2">
+        <input ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Preset JSON file"
+          onChange={event => { const file = event.target.files?.[0]; if (file) void handleImport(file); }} />
+        <SketchyButton onClick={() => { fileInput.current?.click(); }} size="sm" disabled={fileBusy}>Import JSON</SketchyButton>
+        <SketchyButton onClick={handleExport} size="sm" disabled={fileBusy}>Export JSON</SketchyButton>
+      </div>
+      <p className="text-xs opacity-75">Preset files include stickers, custom rules and premium settings, not your channel or credentials.</p>
+      {fileStatus !== '' && <p role="status" className="text-xs">{fileStatus}</p>}
 
       {presets.length > 0 && (
         <div className="space-y-1 max-h-32 overflow-y-auto mt-2">

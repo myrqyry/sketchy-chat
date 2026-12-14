@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Buffer } from 'node:buffer';
 import { WebSocketServer } from 'ws';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -15,7 +17,8 @@ fixture.on('connection',ws=>{
   peer=ws;
   const info={name:'fixture',version:'1.0.7',source:'websocketServer'};
   ws.on('message',raw=>{
-    const req=JSON.parse(String(raw));
+    const payload=Array.isArray(raw)?Buffer.concat(raw):Buffer.isBuffer(raw)?raw:Buffer.from(raw);
+    const req=JSON.parse(payload.toString('utf8'));
     const reply=(data,status='ok')=>ws.send(JSON.stringify({id:req.id,status,...data}));
     if(req.request==='Authenticate')reply({},req.authentication===hash(hash(password+'salt')+'challenge')?'ok':'error');
     else if(req.request==='GetInfo')reply({info});
@@ -40,7 +43,7 @@ try{
   await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
   await page.goto(base+'?platform=youtube&video='+videoId+'&settings=false');
   await page.locator('.chat-message-viewport').waitFor({state:'attached',timeout:15000});
-  for(let i=0;i<200&&!subscribed;i++)await new Promise(r=>setTimeout(r,50));
+  for(let i=0;i<200&&!subscribed;i++)await delay(50);
   assert.ok(subscribed,'actual Vite host authenticated and subscribed');
   assert.equal(fixture.clients.size,1);
   const send=(id,isTest,broadcastId=videoId)=>peer.send(JSON.stringify({event:{source:'YouTube',type:'Message'},
@@ -52,7 +55,7 @@ try{
   assert.match(await page.locator('[data-message-id="relay-proof"]').innerText(),/Stream relay proof/);
   assert.deepEqual(errors,[]);
   await page.close();
-  for(let i=0;i<100&&fixture.clients.size;i++)await new Promise(r=>setTimeout(r,30));
+  for(let i=0;i<100&&fixture.clients.size;i++)await delay(30);
   assert.equal(fixture.clients.size,0,'last browser closed upstream');
   const editor=await browser.newPage({viewport:{width:1100,height:700},serviceWorkers:'block'});
   await editor.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());

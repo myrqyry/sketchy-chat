@@ -7,6 +7,8 @@ import {
   type ChatSourcePlatform,
 } from '../../types';
 import { SketchyInput, SketchySlider, SketchyCheckbox, SketchySelect, SketchyButton } from '../SketchyUI';
+import { buildObsUrl } from '../../utils/portableStyle';
+import { normalizePrintMaterial, PRINT_MATERIALS } from '../../utils/printMaterials';
 import { clearOpfsCache, getOpfsUsage } from '../../utils/opfsStorage';
 import { PresetManager } from './PresetManager';
 import {MIN_EMOTE_FRAME_THRESHOLD,MAX_EMOTE_FRAME_THRESHOLD} from '../../utils/emoteFramePolicy';
@@ -45,6 +47,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
   const themeColors = useThemeColors();
   const [cacheSize, setCacheSize] = React.useState<number | null>(null);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [youtubeOAuth, setYoutubeOAuth] = useState({available:false, configured:false, connected:false});
   const [streamerbotRoom,setStreamerbotRoom] = useState<LocalChatbusRelayStatus['streamerbotRoom']>();
   const selectedStreamerbot = streamerbotRoom?.platform === settings.platform &&
@@ -109,24 +112,16 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
   };
 
   const handleCopyUrl = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('platform', settings.platform);
-    if (settings.platform === 'youtube') {
-      url.searchParams.delete('channel');
-      url.searchParams.set('video', normalizeYouTubeVideoId(settings.youtubeVideoId));
-    } else {
-      url.searchParams.delete('video');
-      url.searchParams.set('channel', settings.channel);
+    setCopyError(null);
+    try {
+      const url = buildObsUrl(window.location.href, settings);
+      void navigator.clipboard.writeText(url.toString()).then(() => {
+        setCopyStatus('copied');
+        setTimeout(() => { setCopyStatus('idle'); }, 2000);
+      }).catch(() => { setCopyError('Clipboard unavailable. Could not copy OBS URL.'); });
+    } catch (error) {
+      setCopyError(error instanceof Error ? error.message : 'Could not create OBS URL.');
     }
-    // Remove settings param if present to ensure overlay mode
-    url.searchParams.delete('settings');
-    
-    void navigator.clipboard.writeText(url.toString()).then(() => {
-      setCopyStatus('copied');
-      setTimeout(() => { setCopyStatus('idle'); }, 2000);
-    }).catch((error: unknown) => {
-      console.warn('Failed to copy OBS URL:', error);
-    });
   };
 
     return (
@@ -156,6 +151,8 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
             }
           >
             <div className="space-y-2">
+              <p className="text-xs opacity-75">OBS links include core visual settings. Local stickers, custom trigger rules and premium effects stay in this browser.</p>
+              {copyError !== null && <p role="alert" className="text-xs">{copyError}</p>}
               <SketchySelect
                 value={settings.platform}
                 onChange={(val) => { setSettings((s) => ({ ...s, platform: val as ChatSourcePlatform })); }}
@@ -450,6 +447,17 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
 <PanelCard as="section" data-settings-section="decoration" className="p-3 space-y-3">
   <PanelSection title="Appearance & Doodles" description="Bubble opacity, user colors, decorative effects, and doodle controls.">
     <div className="grid grid-cols-1 @min-[520px]:grid-cols-2 @min-[880px]:grid-cols-12 gap-x-3 gap-y-3 items-start">
+        <div data-basic-group="print-material" className="min-w-0 @min-[520px]:col-span-1 @min-[880px]:col-span-4">
+          <label className="block font-bold text-sm mb-1">Print material</label>
+          <SketchySelect ariaLabel="Print material" value={settings.printMaterial}
+            options={PRINT_MATERIALS} onChange={value => { setSettings(s => ({ ...s, printMaterial: normalizePrintMaterial(value) })); }}
+            strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} themeColors={themeColors} />
+          <p className="text-xs opacity-75 mt-1">{PRINT_MATERIALS.find(item => item.value === settings.printMaterial)?.description}</p>
+          {settings.printMaterial !== 'sketch' && <SketchyCheckbox checked={settings.printMaterialPalette}
+            onChange={value => { setSettings(s => ({ ...s, printMaterialPalette: value })); }}
+            label="Material colors" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />}
+
+        </div>
         <div data-basic-group="opacity" className="min-w-0 @min-[520px]:col-span-1 @min-[880px]:col-span-4">
           <SketchySlider showValue={false}
              label={`Opacity: ${String(Math.round(settings.opacity * 100))}%`}

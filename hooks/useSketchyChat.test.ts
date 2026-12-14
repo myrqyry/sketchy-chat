@@ -416,7 +416,7 @@ describe('local Streamer.bot selection',()=>{
       expect(connectYouTubeChat).not.toHaveBeenCalled();
       expect(getYouTubeLocalAccessToken).not.toHaveBeenCalled();
       const emit=connectChatbusRelay.mock.calls[0][0].onEvent;
-      act(()=>emit({type:'message',platform,origin:'live',timestamp:17,message:{id:'relay-one',platform,channelName:selected,user:{platform,id:'42',username:'viewer'},text:'hi from relay',fragments:[{type:'text',text:'hi from relay'}],timestamp:17}}));
+      await act(async()=>{await emit({type:'message',platform,origin:'live',timestamp:17,message:{id:'relay-one',platform,channelName:selected,user:{platform,id:'42',username:'viewer'},text:'hi from relay',fragments:[{type:'text',text:'hi from relay'}],timestamp:17}});});
       expect(result.current.messages.map(m=>m.id)).toEqual(['relay-one']);
       expect(result.current.connected).toBe(true);
     }finally{unmount();}

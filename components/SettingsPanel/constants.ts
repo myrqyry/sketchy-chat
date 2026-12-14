@@ -170,6 +170,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shadowEnabled: false,
   shadowIntensity: 5,
   messageShape: 'rectangle',
+  printMaterial: 'sketch',
+  printMaterialPalette: true,
   userColorMessageBoxes: false,
   sevenTVPaintsEnabled: true,
   sketchyEmotes: false,

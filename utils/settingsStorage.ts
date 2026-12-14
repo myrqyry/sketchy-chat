@@ -1,5 +1,7 @@
 import {normalizeEmoteFrameThreshold} from './emoteFramePolicy';
 import { normalizeLocalStickers } from './localStickers';
+import { validatePremiumStyle } from './portablePreset';
+import { normalizePrintMaterial } from './printMaterials';
 import { AppSettings } from '../types';
 import { getPresetRoughSettings, normalizeRoughSettings } from '../vendor/svg-roughifier/src/roughSettings';
 import { mergeLegacyBadgeSettings } from './imageRoughProfiles';
@@ -117,6 +119,9 @@ function migrateSettings(parsed: Partial<AppSettings> & { theme?: string; versio
 
   migrated.emoteFrameThreshold=normalizeEmoteFrameThreshold(migrated.emoteFrameThreshold);
   migrated.localStickers = normalizeLocalStickers(parsed.localStickers);
+  migrated.printMaterial = normalizePrintMaterial(parsed.printMaterial);
+  migrated.printMaterialPalette = typeof parsed.printMaterialPalette === "boolean" ? parsed.printMaterialPalette : true;
+  migrated.premiumStyle = validatePremiumStyle(parsed.premiumStyle);
   migrated.messageFont = normalizeChatFont(migrated.messageFont);
   migrated.entryAnimation = normalizeAnimationPreset(parsed.entryAnimation, defaults.entryAnimation);
   migrated.exitAnimation = normalizeExitAnimation(parsed.exitAnimation, defaults.exitAnimation);
