@@ -37,7 +37,7 @@ try{
       const result=await page.evaluate(()=>{
         const viewport=document.querySelector('.chat-message-viewport');
         const box=viewport.getBoundingClientRect();
-        const nodes=[...viewport.querySelectorAll('[data-message-id]')].map(e=>{const r=e.getBoundingClientRect();return {id:e.dataset.messageId,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,paint:!!e.querySelector('[data-outline-paint]'),tail:!!e.querySelector('[data-role="tail"]'),position:getComputedStyle(e).position,rotation:getComputedStyle(e.querySelector('[data-comic-panel]')??e).rotate,state:e.dataset.danmakuState,visibility:getComputedStyle(e).visibility};});
+        const nodes=[...viewport.querySelectorAll('[data-message-id]')].map(e=>{const r=e.getBoundingClientRect();return {id:e.dataset.messageId,x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom,paint:!!e.querySelector('[data-bubble-paint]'),tail:!!e.querySelector('[data-role="tail"]'),position:getComputedStyle(e).position,rotation:getComputedStyle(e.querySelector('[data-comic-panel]')??e).rotate,state:e.dataset.danmakuState,visibility:getComputedStyle(e).visibility};});
         const visible=nodes.filter(r=>r.visibility!=='hidden'&&r.right>box.left&&r.x<box.right&&r.bottom>box.top&&r.y<box.bottom);
         return {box:box.toJSON(),nodes,visible,scroll:[viewport.scrollLeft,viewport.scrollTop],overflow:getComputedStyle(viewport).overflow};
       });

@@ -1,8 +1,8 @@
-import {fitSketchyDimensions,type ImageSizeFit} from './imageSizing';
+import {fitRasterTraceDimensions,type ImageSizeFit} from './imageSizing';
 import type { RoughOptions } from '../types';
 import { traceRasterGeometry } from './rasterGeometry';
 import { traceRustorizer } from './rustorizerTrace';
-import { needsDetailTrace } from './rustorizerGeometry';
+import { needsDetailTrace,shouldUseDetailTrace } from './rustorizerGeometry';
 import { renderImageInk } from './imageInkRenderer';
 import type { ImageRoughSettings } from '../vendor/svg-roughifier/src/roughSettings';
 
@@ -65,11 +65,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /** One interpolation policy for decoded pixels and ordinary images. */
 export async function prepareRasterForTrace(source:string|HTMLImageElement|ImageData,size:number,sizeFit:ImageSizeFit='contain'){
   const image=typeof source==='string'?await loadImage(source):source;
-  const {width,height}=fitSketchyDimensions(image.width,image.height,size,sizeFit);
-  const desiredUpsample=Math.max(1,48/Math.min(width,height));
-  const upsample=sizeFit==='height'?Math.min(512/Math.max(width,height),desiredUpsample):desiredUpsample;
-  const traceWidth=Math.max(1,Math.min(512,Math.ceil(width*upsample)));
-  const traceHeight=Math.max(1,Math.min(512,Math.ceil(height*upsample)));
+  const {width,height,traceWidth,traceHeight}=fitRasterTraceDimensions(image.width,image.height,size,sizeFit);
   if('data' in image && image.width===traceWidth&&image.height===traceHeight)
     return {width,height,traceWidth,traceHeight,inkPixels:image.data};
   let drawable:CanvasImageSource;
@@ -112,9 +108,9 @@ export async function convertToSketchySvg(
 
   // Geometry recovery is independent of input format, ink settings and motion.
   let rescuedTrace = false;
-  if (needsDetailTrace(tracedSvg)) {
+  if (traceWidth<=128&&traceHeight<=128&&needsDetailTrace(tracedSvg,inkPixels)) {
     const detail = await traceRustorizer(inkPixels, traceWidth, traceHeight);
-    if (detail !== null && detail !== '') {
+    if (detail !== null && detail !== '' && shouldUseDetailTrace(tracedSvg,detail,inkPixels)) {
       tracedSvg = detail;
       rescuedTrace = true;
     }

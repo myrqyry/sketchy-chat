@@ -32,10 +32,10 @@ describe('whole-message 7TV paint surface', () => {
     expect(layers[1].style.opacity).toBe('0.4');
     expect(layers[2].style.opacity).toBe('0.7');
     expect(layers[2].style.backgroundImage).toContain('https://cdn.7tv.app');
-    expect(clipped.style.backgroundColor).toBe('rgb(170, 187, 204)');
+    expect(clipped.style.backgroundColor).toBe('rgb(255, 248, 240)');
     expect(clipped.style.pointerEvents).toBe('none');
     const wash=clipped.querySelector<HTMLElement>('[data-bubble-paint-wash]');
-    expect(wash?.style.filter).toContain('blur(');
+    expect(wash?.style.filter).toBe('');
     expect(Number(wash?.style.opacity)).toBeLessThan(1);
   });
 

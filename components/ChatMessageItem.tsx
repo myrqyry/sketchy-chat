@@ -1,3 +1,4 @@
+import {resolvePaintPaper} from '../utils/paintPaper';
 import {readableInk,messageLineHeight} from '../utils/readability';
 import { resolveMessageArtworkPadding } from '../utils/messageSpacing';
 /**
@@ -1058,7 +1059,8 @@ const ChatMessageItem: React.FC<Props> = ({
   // Reduce excessive multiline gaps at large text sizes while preserving
   // readable line boxes at the smallest text settings.
   const contentLinePx = messageLineHeight(contentFontPx);
-  const contentInk = readableInk(textColor,backgroundColor);
+  const paintedPaper = sevenTVPaintsEnabled && message.sevenTVPaint?.layers.length ? resolvePaintPaper(backgroundColor) : undefined;
+  const contentInk = paintedPaper?.ink ?? readableInk(textColor,backgroundColor);
   const usernameInk = readableInk(userColorMessageBoxes || (printMaterial !== undefined && printMaterial !== "sketch" && printMaterialPalette !== false) ? strokeColor : (message.color || strokeColor),backgroundColor);
 
   const replyName = (message.reply?.parentDisplayName || message.reply?.parentUsername || '').trim().slice(0, 40);
@@ -1096,7 +1098,7 @@ const ChatMessageItem: React.FC<Props> = ({
            />
         </div>
         {messageTraits.length > 0 && <div data-message-traits className="flex flex-wrap gap-x-2 leading-snug"
-          style={{ color: readableInk(strokeColor,backgroundColor), fontFamily: resolvedMessageFont, fontSize: Math.max(11,contentFontPx*.8) }}>
+          style={{ color: paintedPaper?.ink ?? readableInk(strokeColor,backgroundColor), fontFamily: resolvedMessageFont, fontSize: Math.max(11,contentFontPx*.8) }}>
           {messageTraits.map(trait => <span key={trait} className="italic underline decoration-dashed underline-offset-2">{trait}</span>)}
         </div>}
         {replyContext && <div data-message-reply dir="auto" className="min-w-0 truncate leading-snug"

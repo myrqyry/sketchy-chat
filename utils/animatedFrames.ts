@@ -1,4 +1,4 @@
-import {fitSketchyDimensions,type ImageSizeFit} from './imageSizing';
+import {fitAnimationSourceDimensions,type ImageSizeFit} from './imageSizing';
 import { parseGIF, decompressFrame } from 'gifuct-js';
 
 export interface DecodedSketchFrame {
@@ -51,7 +51,7 @@ const validateFrameCount = (count: number): void => {
 const fitAnimationDimensions = (width: number, height: number, size: number, sizeFit:ImageSizeFit='contain') => {
   // GIF disposal compositing uses a full-size canvas. Emotes never need huge source rasters.
   if (width < 1 || height < 1 || width > 512 || height > 512) throw new Error('Animated emote dimensions exceed budget');
-  return fitSketchyDimensions(width,height,Math.min(size,sizeFit==='height'?height:Math.max(width,height)),sizeFit);
+  return fitAnimationSourceDimensions(width,height,size,sizeFit);
 };
 const frameDelay = (ms: number): number =>
   Math.max(10, Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 100);

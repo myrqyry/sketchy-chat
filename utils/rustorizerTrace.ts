@@ -82,7 +82,7 @@ async function runTrace(
       try {
         active.postMessage({
           id, op: 'vectorize', image, wasmUrl,
-          payload: { max_colors: 8, min_area: 20, emit_circle_primitives: false, gradient_fit: 'off' },
+          payload: { max_colors: 12, min_area: 6, emit_circle_primitives: false, gradient_fit: 'off' },
         }, [image]);
       } catch {
         resetWorker();

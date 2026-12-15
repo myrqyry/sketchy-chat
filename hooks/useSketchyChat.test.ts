@@ -73,6 +73,8 @@ vi.mock('../utils/sevenTVLoader', () => ({
   clearSevenTVCache: vi.fn(),
 }));
 
+import { getSevenTVPaint } from '../utils/sevenTVLoader';
+import type { SevenTVPaint } from '../types';
 import { loadEmotesDetailed } from '../utils/emoteLoader';
 import { DEFAULT_SETTINGS } from '../components/SettingsPanel/constants';
 import { useSettingsStore } from '../stores/settingsStore';
@@ -81,6 +83,7 @@ import { useSketchyChat } from './useSketchyChat';
 describe('useSketchyChat transport lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getSevenTVPaint).mockResolvedValue(null);
     nativeAllowed.mockReturnValue(false);
     discoverNative.mockResolvedValue(null);
     connectNative.mockImplementation((_endpoint,_source,cb)=>{cb.onState('connected');return {close:nativeClose};});
@@ -180,6 +183,41 @@ describe('useSketchyChat transport lifecycle', () => {
     } finally {unmount();vi.useRealTimers();}
   });
 
+  it('admits painted messages only after their initial paint resolves, in arrival order',async()=>{
+    let resolvePaint!:(value:SevenTVPaint|null)=>void;
+    const paint={layers:[{color:'#ff0055',opacity:1}]};
+    vi.mocked(getSevenTVPaint).mockImplementationOnce(()=>new Promise(resolve=>{resolvePaint=resolve;}));
+    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,channel:'streamer'}));
+    try{
+      await act(async()=>{await result.current.handleConnect();});
+      const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+      const send=(id:string,user:string)=>emit({type:'message',platform:'twitch',timestamp:1,message:{id,platform:'twitch',channelName:'streamer',timestamp:1,user:{platform:'twitch',id:user,username:user},text:'hello',fragments:[{type:'text',text:'hello'}]}});
+      await act(async()=>{send('painted','a');send('plain','b');await Promise.resolve();});
+      expect(result.current.messages).toEqual([]);
+      await act(async()=>{resolvePaint(paint);await Promise.resolve();});
+      expect(result.current.messages.map(m=>m.id)).toEqual(['painted','plain']);
+      expect(result.current.messages[0].sevenTVPaint).toEqual(paint);
+    }finally{unmount();}
+  });
+
+  it('bounds the wait and never repaints or revives a moderated pending row',async()=>{
+    vi.useFakeTimers();
+    const resolvers:((value:SevenTVPaint|null)=>void)[]=[];
+    vi.mocked(getSevenTVPaint).mockImplementation(()=>new Promise(resolve=>resolvers.push(resolve)));
+    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,channel:'streamer'}));
+    try{
+      await act(async()=>{await result.current.handleConnect();});
+      const emit=connectTwitchChat.mock.calls[0][0].onEvent;
+      const send=(id:string)=>emit({type:'message',platform:'twitch',timestamp:1,message:{id,platform:'twitch',channelName:'streamer',timestamp:1,user:{platform:'twitch',id:id,username:id},text:'hello',fragments:[{type:'text',text:'hello'}]}});
+      act(()=>{send('deleted');send('slow');emit({type:'message-delete',platform:'twitch',timestamp:2,data:{messageId:'deleted'}});});
+      await act(async()=>{await vi.advanceTimersByTimeAsync(750);});
+      expect(result.current.messages.map(m=>m.id)).toEqual(['slow']);
+      await act(async()=>{for(const resolve of resolvers)resolve({layers:[{color:'#ff0055',opacity:1}]});await Promise.resolve();});
+      expect(result.current.messages.map(m=>m.id)).toEqual(['slow']);
+      expect(result.current.messages[0].sevenTVPaint).toBeUndefined();
+    }finally{unmount();vi.useRealTimers();vi.mocked(getSevenTVPaint).mockResolvedValue(null);}
+  });
+
   it('attaches resolved user badges to the actual incoming Chatbus message without changing its native roles', async () => {
     const badge = { id: 'b1', provider: 'bttv', scope: 'user',
       images: [{ url: 'https://cdn.example/b1.svg' }] };
@@ -245,7 +283,7 @@ describe('useSketchyChat transport lifecycle', () => {
   });
 
   it('routes parsed emote commands into a separate display and moderation removes them',async()=>{
-    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,channel:'streamer'}));
+    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,sevenTVPaintsEnabled:false,channel:'streamer'}));
     await act(async()=>{await result.current.handleConnect();});
     const emit=connectTwitchChat.mock.calls[0][0].onEvent;
     const message={id:'big-command',platform:'twitch',channelName:'streamer',user:{platform:'twitch',id:'u1',username:'viewer'},
@@ -265,7 +303,7 @@ describe('useSketchyChat transport lifecycle', () => {
   });
 
   it('cancels pending large emotes on timeout without delaying normal chat', async () => {
-    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,channel:'streamer'}));
+    const {result,unmount}=renderHook(()=>useSketchyChat({...DEFAULT_SETTINGS,sevenTVPaintsEnabled:false,channel:'streamer'}));
     await act(async()=>{await result.current.handleConnect();});
     vi.useFakeTimers();
     try {
@@ -298,7 +336,7 @@ describe('useSketchyChat transport lifecycle', () => {
         text:'hello '+id, fragments:[{type:'text',text:'hello '+id}],timestamp:17,
       },
     });
-    act(()=>{emit(event('one')); emit(event('two'));});
+    await act(async()=>{emit(event('one')); emit(event('two'));await Promise.resolve();});
     expect(result.current.messages.map(message=>message.id)).toEqual(['two']);
     expect(result.current.retiringMessages.map(message=>message.id)).toEqual(['one']);
     act(()=>{result.current.handleExpire('one');});
@@ -309,7 +347,7 @@ describe('useSketchyChat transport lifecycle', () => {
 
   it('releases offscreen active messages in one batch without cancelling retiring exits', async () => {
     const { result, unmount } = renderHook(() => useSketchyChat({
-      ...DEFAULT_SETTINGS, channel: 'streamer', maxMessages: 2,
+      ...DEFAULT_SETTINGS,sevenTVPaintsEnabled:false, channel: 'streamer', maxMessages: 2,
     }));
     await act(async () => { await result.current.handleConnect(); });
     const emit = connectTwitchChat.mock.calls[0][0].onEvent;
@@ -386,7 +424,7 @@ describe('useSketchyChat transport lifecycle', () => {
         text:'hello',fragments:[{type:'text',text:'hello'}],timestamp:17,
       },
     });
-    act(()=>{emit(event('one')); emit(event('two'));});
+    await act(async()=>{emit(event('one')); emit(event('two'));await Promise.resolve();});
     expect(result.current.retiringMessages.map(m=>m.id)).toEqual(['one']);
     act(()=>{emit({type:'message-delete',platform:'twitch',timestamp:19,
       data:{messageId:'one'}});});

@@ -1,7 +1,7 @@
 {
   "name": "scribblechat-overlay",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "scripts": {
@@ -28,7 +28,8 @@
     "test:print-materials": "node scripts/check-print-materials.mjs",
     "test:event-artwork": "node scripts/check-event-artwork.mjs",
     "test:paint-bubbles": "node scripts/check-paint-bubbles.mjs",
-    "postinstall": "node scripts/setup-vtracer-wasm.cjs"
+    "postinstall": "node scripts/setup-vtracer-wasm.cjs",
+    "test:emote-detail": "node scripts/check-emote-detail.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -42,7 +43,8 @@
     "roughjs": "^4.6.6",
     "tmi.js": "^1.8.5",
     "vtracer-wasm": "^0.1.0",
-    "zustand": "^5.0.14"
+    "zustand": "^5.0.14",
+    "path-data-parser": "0.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

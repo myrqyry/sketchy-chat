@@ -96,6 +96,17 @@ describe('convertToSketchySvg', () => {
   });
 
   it('recovers geometry for every sparse raster source without changing its brush', async () => {
+    // The detailed trace actually represents these three source pigments.
+    // The old all-white stub is itself an underfit trace by the new rule.
+    vi.mocked((HTMLCanvasElement.prototype as unknown as {getContext:(id:'2d')=>CanvasRenderingContext2D|null}).getContext).mockReturnValue({
+      drawImage:vi.fn(),putImageData:vi.fn(),
+      getImageData:(_x:number,_y:number,width:number,height:number)=>{
+        const data=new Uint8ClampedArray(width*height*4);
+        const colors=[[17,34,51,255],[68,85,102,255],[119,136,153,255]];
+        for(let i=0;i<data.length;i+=4)data.set(colors[(i/4)%3],i);
+        return {data,width,height};
+      },
+    } as unknown as CanvasRenderingContext2D);
     const sparse = '<svg><path d="M1 1H40V40Z" fill="#222222"/></svg>';
     const detailed = '<svg><path d="M2 2H12V12Z" fill="#112233"/><path d="M14 14H25V25Z" fill="#445566"/><path d="M27 27H38V38Z" fill="#778899"/></svg>';
     vi.mocked(rasterToSVG).mockReturnValue(sparse);

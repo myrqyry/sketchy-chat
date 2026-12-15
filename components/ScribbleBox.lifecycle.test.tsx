@@ -72,30 +72,27 @@ describe('Sketchy message bubble lifecycle', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('colors the original rough outline with layered paints and updates them without replacing ink geometry',async()=>{
+  it('applies paint to the paper fill and keeps the ordinary boiling outline stable',async()=>{
     const props={minWidth:320,maxWidth:320,seed:42,animated:true,boilIntensity:3,outlineColorOverride:'#ef512a'};
     const paint={layers:[{color:'#ff0044',opacity:1},{backgroundImage:'linear-gradient(90deg, red, blue)',opacity:.7}]};
-    const view=render(<ScribbleBox {...props} paint={paint}>Painted outline</ScribbleBox>);
-    await waitFor(()=>{expect(view.container.querySelectorAll('[data-outline-paint]')).toHaveLength(3);});
-    const paths=Array.from(view.container.querySelectorAll('[data-role="outline"] mask path'));
+    const view=render(<ScribbleBox {...props} paint={paint}>Painted paper</ScribbleBox>);
+    await waitFor(()=>expect(view.container.querySelectorAll('[data-bubble-paint-layer]')).toHaveLength(2));
+    expect(view.container.querySelector('[data-outline-paint]')).toBeNull();
+    const paths=Array.from(view.container.querySelectorAll('[data-role="outline"] path'));
     expect(paths.length).toBeGreaterThan(0);
-    const masks=Array.from(view.container.querySelectorAll('[data-role="outline"] mask'));
-    expect(new Set(masks.map(mask=>mask.id)).size).toBe(3);
-    const layers=view.container.querySelectorAll<HTMLElement>('[data-outline-paint-layer]');
-    expect(layers).toHaveLength(6);
-    expect(layers[1].style.backgroundImage).toContain('linear-gradient');
-    view.rerender(<ScribbleBox {...props} paint={{layers:[{color:'#00ccaa',opacity:1}]}}>Painted outline</ScribbleBox>);
-    await waitFor(()=>{expect(view.container.querySelector<HTMLElement>('[data-outline-paint-layer]')?.style.backgroundColor).toBe('rgb(0, 204, 170)');});
-    expect(Array.from(view.container.querySelectorAll('[data-role="outline"] mask path'))).toEqual(paths);
+    expect(paths.every(p=>p.getAttribute('stroke')==='#ef512a')).toBe(true);
+    view.rerender(<ScribbleBox {...props} paint={{layers:[{color:'#00ccaa',opacity:1}]}}>Painted paper</ScribbleBox>);
+    await waitFor(()=>expect(view.container.querySelector<HTMLElement>('[data-bubble-paint-layer]')?.style.backgroundColor).toBe('rgb(0, 204, 170)'));
+    expect(Array.from(view.container.querySelectorAll('[data-role="outline"] path'))).toEqual(paths);
   });
 
-  it('paints the speech-tail outline without replacing its paper fill', async()=>{
+  it('retains the ordinary speech-tail outline when paint is enabled', async()=>{
     const view=render(<ScribbleBox minWidth={320} seed={42} showTail fillStyle="solid"
       backgroundColor="#decabc" outlineColorOverride="#ef512a"
       paint={{layers:[{color:'#00ccaa',opacity:1}]}}>Tail</ScribbleBox>);
-    await waitFor(()=>{expect(view.container.querySelector('[data-role="tail"] [data-outline-paint]')).not.toBeNull();});
-    expect(view.container.querySelector('[data-role="tail"] > path')?.getAttribute('fill')).toBe('#decabc');
-    expect(view.container.querySelector('[data-role="tail"] [data-outline-paint-layer]')).not.toBeNull();
+    await waitFor(()=>expect(view.container.querySelector('[data-role="tail"] [data-role="outline"] path')).not.toBeNull());
+    expect(view.container.querySelector('[data-role="tail"] [data-outline-paint]')).toBeNull();
+    expect(view.container.querySelector('[data-role="tail"] [data-tail-paint-layer]')).not.toBeNull();
   });
 
   it('uses repeatable geometry when the supplied seed is zero', async () => {

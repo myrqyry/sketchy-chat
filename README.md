@@ -10,7 +10,7 @@ of another generic chat widget.
 [Alternative Vercel host](https://sketchy-chat.vercel.app/?settings=true) ·
 [Report an issue](https://github.com/myrqyry/sketchy-chat/issues)
 
-> **Public beta (v0.3.0).** The browser overlay is usable now. Provider
+> **Public beta (v0.3.1).** The browser overlay is usable now. Provider
 > connections and embedded OBS browser behavior may vary; feedback is welcome.
 
 ![Sketchy Chat settings and synthetic chat preview](docs/images/settings-preview.png)
@@ -34,7 +34,7 @@ required by the artwork renderer.
 
 - **Hand-drawn chat:** six layouts (Vertical, Horizontal, Flow, Danmaku, Bubble,
   Comic), seven sketch presets, expressive shapes, speech tails and themes.
-- **Painted outlines:** a blurred 7TV name-paint background wash with sharp, full-color paint on the hand-drawn outline, including speech tails. User Colors uses the resolved chat accent.
+- **Painted paper:** 7TV name paints color the paper fill and speech tail with ordered gradient/image layers at contrast-safe opacity. The ordinary hand-drawn outline keeps its user-color accent. Missing direct Twitch paints resolve before entry, with a 750 ms bound and no late repaint.
 - **Animated ink:** paper-inspired entrances and exits, frame-cycled ink boil,
   smart highlights, underlines, and custom keyword/user/emote trigger rules.
 - **Sketchy emotes and badges:** independent vector ink controls, Noto-style
@@ -65,6 +65,8 @@ The native adapter accepts scoped live normalized messages and supported moderat
 Use **Settings Presets → Export JSON** to save the current editor appearance as a readable versioned file, including local PNG stickers, custom annotation rules and premium settings. **Import JSON** validates the complete file (maximum 2 MB) and loads it into the draft editor without changing the current channel or provider. Apply or OK commits the imported appearance; Cancel discards it. No account credentials or editor theme are exported. Files can contain custom usernames or other trigger text and embedded artwork; review before sharing. Loading a file does not automatically update previously copied OBS links.
 
 ### Readability and emote sizing
+
+Raster tracing now retains useful native source detail toward 96 px independent of display size, preserving existing larger/wide trace bounds. Small underfit traces can recover missing pigments; broad recovered regions draw before fine accents. The selected brush and original animation duration are preserved. A new artwork cache identity regenerates older simplified drawings. See [architecture](docs/ARCHITECTURE.md#artwork-pipeline).
 
 Wide emotes scale by height while retaining their proportions, including native, traced and animated media. Badges retain containment limits. Very wide traced artwork is uniformly reduced at the raster width budget. Username and text ink adapt for contrast; settings help, replies, role badges, event text and status indicators are easier to read. Large text retains adequate line height without expanding default message spacing.
 
@@ -118,7 +120,7 @@ moderation removes the display. Live large-emote commands wait one second before
 The closed Settings launcher hides when the pointer leaves the window on
 pointer-capable desktops; keyboard focus and touch remain supported.
 
-The same user-colored and 7TV-painted outlines apply across all six layouts.
+The same user-colored outlines and 7TV-painted paper fills apply across all six layouts.
 For compact OBS sources, the configured message width is constrained to the
 available viewport. The layouts have been regression-tested in Chromium
 at 760×420 and 320×300, including mode changes and message expiration.
@@ -201,7 +203,8 @@ whether the issue occurs with sketchy emotes enabled. Avoid posting chat tokens,
 API keys, personal chat logs or account data. Real-browser artwork regression:
 `pnpm test:emote-motion` (Chromium and provider access required).
 Set `EMOTE_FULL_FRAMES=1` to test full-frame mode. Run
-`pnpm test:paint-bubbles` for painted outlines and `pnpm test:chat-modes`
+`pnpm test:emote-detail` for fine rendered pigment,
+`pnpm test:paint-bubbles` for painted paper and `pnpm test:chat-modes`
 for the six-mode layout, lane, expiry and narrow-source regression. The optional
 `pnpm test:gpu-ink` is a hardware benchmark, not a required GPU renderer.
 
@@ -216,6 +219,10 @@ Built with React, Rough.js, GSAP, VTracer, Rustorizer, and
 [Chatbus](https://github.com/myrqyry/chatbus). See [NOTICE](NOTICE) and
 [emoji attribution](public/emoji/README.md) for third-party terms.
 Not affiliated with Twitch, Kick, YouTube, TikTok, 7TV, BTTV or FFZ.
+
+### Technical documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [Internal API](docs/API.md) · [7TV name paints](docs/7tv-name-paints.md). Live image-paint delivery and native OBS CEF remain unqualified. The previous beta screenshot is retained.
 
 ### Shared emote image access
 

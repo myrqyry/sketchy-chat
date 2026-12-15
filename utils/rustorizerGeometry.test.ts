@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRustorizerTrace, needsDetailTrace } from './rustorizerGeometry';
+import { normalizeRustorizerTrace, needsDetailTrace, shouldUseDetailTrace } from './rustorizerGeometry';
 
 const svg = (body: string, viewBox = '0 0 480 480') =>
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '">' + body + '</svg>';
@@ -25,6 +25,24 @@ describe('Rustorizer emote geometry', () => {
     expect(normalizeRustorizerTrace(svg(path.repeat(3) + '<image href="https://example.com/a.png"/>'), 48, 48)).toBeNull();
     expect(normalizeRustorizerTrace(svg('<g transform="translate(3)" fill="#000000">' + path.repeat(3) + '</g>'), 48, 48)).toBeNull();
     expect(normalizeRustorizerTrace(svg('<path fill="#000000" d="M1 2A3 4 0 0 1 5 6"/>'.repeat(3)), 48, 48)).toBeNull();
+  });
+
+  it('draws surrounding pigment first even when Rustorizer emits it last', () => {
+    const input=svg('<path fill="#e03270" d="M100 100h30v30h-30z"/><path fill="#242134" d="M250 250l20 0 0 40 -20 0z"/><path fill="#edbc76" d="M10 10h460v460h-460z m90 90h30v30h-30z"/>');
+    const result=normalizeRustorizerTrace(input,48,48)!;
+    const paths=[...new DOMParser().parseFromString(result,'image/svg+xml').querySelectorAll('path')];
+    expect(paths.map(p=>p.getAttribute('fill'))).toEqual(['#edbc76','#e03270','#242134']);
+  });
+
+  it('detects missing source pigments even in a trace with more than two paths',()=>{
+    const pixels=new Uint8Array(100*4);
+    for(let i=0;i<100;i++)pixels.set(i<80?[237,188,118,255]:i<90?[224,50,112,255]:[36,33,52,255],i*4);
+    const primary=svg('<path fill="#edbc76" d="M0 0Z"/>'.repeat(3));
+    const better=svg('<path fill="#edbc76" d="M0 0Z"/><path fill="#e03270" d="M0 0Z"/><path fill="#242134" d="M0 0Z"/>');
+    expect(needsDetailTrace(primary,pixels)).toBe(true);
+    expect(needsDetailTrace(better,pixels)).toBe(false);
+    expect(shouldUseDetailTrace(primary,better,pixels)).toBe(true);
+    expect(shouldUseDetailTrace(better,primary,pixels)).toBe(false);
   });
 
   it('only requests rescue for absent or sparse paths', () => {

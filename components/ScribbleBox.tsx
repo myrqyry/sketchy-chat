@@ -37,7 +37,7 @@ import { adjustBrightness, isDarkColor } from '../utils/colors';
 import { buildArcMessagePath, buildCloudMessagePath, buildEllipseMessagePath, buildGemMessagePath, buildRoundedMessagePath } from '../utils/messageShapeGeometry';
 import { buildContinuousMessageOutline, buildMessageShapePath } from '../utils/messageShapeOutline';
 import { BubblePaintSurface } from './BubblePaintSurface';
-import { applyOutlinePaint } from '../utils/paintOutline';
+import {applyTailPaint} from '../utils/paintTail';
 import { createMaterialLayer } from '../utils/printMaterials';
 import {
   drawGlowFilter,
@@ -865,7 +865,7 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
           ];
         }
         
-        const tailDrawable = gen.curve(tailPoints, { ...frameOptions, stroke: outlineColor, fill: fillColor || backgroundColor });
+        const tailDrawable = gen.curve(tailPoints, { ...frameOptions, stroke: outlineColor, fill: fillColor || backgroundColor, ...(paint?.layers.length ? {fillStyle:'solid' as const} : {}) });
         const tail = drawRoleDrawable(rc, tailDrawable, 'tail');
         const tailOutline = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         tailOutline.setAttribute('data-role', 'outline');
@@ -873,6 +873,12 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
         tailDrawable.sets.forEach((set, index) => {
           if (set.type === 'path' && paths[index]) tailOutline.appendChild(paths[index]);
         });
+        if (paint?.layers.length) {
+          const tailFill = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          tailFill.setAttribute('data-role','tail-fill');
+          for(const node of Array.from(tail.childNodes)) tailFill.appendChild(node);
+          tail.appendChild(tailFill);
+        }
         if (tailOutline.childNodes.length > 0) tail.appendChild(tailOutline);
         g.appendChild(tail);
       }
@@ -1164,8 +1170,8 @@ const ScribbleBox: React.FC<ScribbleBoxProps> = ({
       }
     }
     if(paint?.layers.length){
-      Array.from(svg.querySelectorAll<SVGGElement>('[data-role="outline"]')).forEach((outline,index)=>{
-        applyOutlinePaint(outline,paint,paintId+'-'+String(index),dims.w,dims.h,outlineColor);
+      Array.from(svg.querySelectorAll<SVGGElement>('[data-role="tail-fill"]')).forEach((tail,index)=>{
+        applyTailPaint(tail,paint,paintId+'-tail-'+String(index),dims.w,dims.h,fillColor || backgroundColor);
       });
     }
     } finally {

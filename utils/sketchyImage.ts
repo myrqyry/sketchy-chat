@@ -33,7 +33,7 @@ export interface SketchyImageOptions {
 }
 
 // Browser-only tracing remains constrained by remote CDN pixel/CORS access.
-const CACHE_VERSION = 22; // raw frame snapshots and shared lossless ink atlases
+const CACHE_VERSION = 23; // preserve bounded native source detail before tracing
 const sketchyImageCache = createImageResultCache(500, 32 * 1024 * 1024);
 const conversionQueue = createConversionQueue(4, 48);
 

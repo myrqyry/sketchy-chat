@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import type { MessageShape, SevenTVPaint } from '../types';
+import {resolvePaintPaper} from '../utils/paintPaper';
 import { buildMessageShapePath } from '../utils/messageShapeOutline';
 
 interface BubblePaintSurfaceProps {
@@ -15,14 +16,15 @@ interface BubblePaintSurfaceProps {
 /**
  * Full-silhouette 7TV composition. The provider's layered CSS paint stays in
  * CSS (gradients/images are not rasterized to a single solid color). The
- * canonical path clips a softened paint wash, while the original Rough.js
- * geometry carries the sharp paint on the outline above this plane.
+ * canonical path clips the colored paper fill. The ordinary Rough.js
+ * outline and boiling texture remain independent of the paint.
  * No user text, pointer events, or badge graphics are clipped.
  */
 export const BubblePaintSurface = memo(function BubblePaintSurface({
   paint, width, height, shape, padding, seed, backgroundColor,
 }: BubblePaintSurfaceProps) {
   if (!paint?.layers.length || width <= 0 || height <= 0) return null;
+  const paper = resolvePaintPaper(backgroundColor);
   const path = buildMessageShapePath(width, height, shape, padding, seed);
   const clipPath = 'path("' + path + '")';
   return (
@@ -35,9 +37,9 @@ export const BubblePaintSurface = memo(function BubblePaintSurface({
         position: 'absolute', inset: 0, width: '100%', height: '100%',
         pointerEvents: 'none', overflow: 'hidden',
         clipPath, WebkitClipPath: clipPath,
-        backgroundColor, isolation: 'isolate',
+        backgroundColor:paper.paper, isolation: 'isolate',
       }}>
-        <div data-bubble-paint-wash style={{position:'absolute',inset:0,filter:'blur(12px)',opacity:0.55}}>
+        <div data-bubble-paint-wash style={{position:'absolute',inset:0,opacity:paper.opacity}}>
           {paint.layers.map((layer, index) => (
           <div key={index} data-bubble-paint-layer={index} style={{
             position: 'absolute', inset: 0, pointerEvents: 'none',
