@@ -1,9 +1,11 @@
+import {normalizeTikTokChannel} from '@myrqyry/chatbus';
 import type { ChatSourcePlatform } from '../types';
 
 export const CHAT_SOURCE_OPTIONS: ReadonlyArray<{value:ChatSourcePlatform;label:string}> = [
   {value:'twitch',label:'Twitch'},
   {value:'kick',label:'Kick'},
   {value:'youtube',label:'YouTube Live'},
+  {value:'tiktok',label:'TikTok LIVE'},
 ];
 
 export function normalizeYouTubeVideoId(input:string):string {
@@ -24,5 +26,7 @@ export function normalizeYouTubeVideoId(input:string):string {
 }
 
 export function sourceTarget(platform:ChatSourcePlatform,channel:string,youtubeVideoId:string):string {
-  return platform==='youtube'?normalizeYouTubeVideoId(youtubeVideoId):channel.trim().toLowerCase();
+  if(platform==='youtube')return normalizeYouTubeVideoId(youtubeVideoId);
+  if(platform==='tiktok'){try{return normalizeTikTokChannel(channel);}catch{return '';}}
+  return channel.trim().toLowerCase();
 }

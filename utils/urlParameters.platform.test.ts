@@ -3,6 +3,11 @@ import {applyUrlOverrides,parseUrlParameters} from './urlParameters';
 import {DEFAULT_SETTINGS} from '../components/SettingsPanel/constants';
 describe('platform URL sources',()=>{
  afterEach(()=>{ history.replaceState({},'',location.pathname); });
+ it('preserves TikTok channel dots in portable source URLs',()=>{
+  history.replaceState({},'','/?platform=tiktok&channel=Ink.Paper');
+  expect(parseUrlParameters()).toMatchObject({platform:'tiktok',channel:'ink.paper'});
+  expect(applyUrlOverrides(DEFAULT_SETTINGS,parseUrlParameters())).toMatchObject({platform:'tiktok',channel:'ink.paper'});
+ });
  it('parses Kick channel sources',()=>{
   history.replaceState({},'','/?platform=kick&channel=Some_Channel');
   expect(parseUrlParameters()).toMatchObject({platform:'kick',channel:'some_channel'});

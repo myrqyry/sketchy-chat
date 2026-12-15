@@ -87,6 +87,19 @@ describe('sketchyImage', () => {
     expect(fitSketchyDimensions(32,32,20)).toEqual({width:20,height:20});
   });
 
+  it('height-fits wide emotes while retaining the badge contain policy and width budget', () => {
+    expect(fitSketchyDimensions(120,40,36,'height')).toEqual({width:108,height:36});
+    expect(fitSketchyDimensions(120,40,36)).toEqual({width:36,height:12});
+    expect(fitSketchyDimensions(1000,10,36,'height')).toEqual({width:512,height:5});
+  });
+  it('separates the height-fit cache from the original contain policy', async () => {
+    const url='https://cdn.frankerfacez.com/emote/height-policy.png';
+    await getSketchyImage(url,{size:36});
+    await getSketchyImage(url,{size:36,sizeFit:'height'});
+    expect(convertToSketchyDataResult).toHaveBeenCalledTimes(2);
+    expect(convertToSketchyDataResult).toHaveBeenLastCalledWith(url,expect.objectContaining({sizeFit:'height'}));
+  });
+
   beforeEach(() => {
     class LoadedImage {
       naturalWidth=120; naturalHeight=40; width=120; height=40;

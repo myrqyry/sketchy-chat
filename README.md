@@ -1,6 +1,6 @@
 # Sketchy Chat
 
-**A hand-drawn chat overlay for Twitch, Kick and YouTube Live.**
+**A hand-drawn chat overlay for Twitch, Kick, YouTube Live and TikTok LIVE.**
 
 Give your stream a chat box that looks like it came out of a sketchbook:
 imperfect ink lines, doodles, animated lettering and hand-drawn emotes instead
@@ -10,7 +10,7 @@ of another generic chat widget.
 [Alternative Vercel host](https://sketchy-chat.vercel.app/?settings=true) ·
 [Report an issue](https://github.com/myrqyry/sketchy-chat/issues)
 
-> **Public beta (v0.2.1).** The browser overlay is usable now. Provider
+> **Public beta (v0.3.0).** The browser overlay is usable now. Provider
 > connections and embedded OBS browser behavior may vary; feedback is welcome.
 
 ![Sketchy Chat settings and synthetic chat preview](docs/images/settings-preview.png)
@@ -18,7 +18,7 @@ of another generic chat widget.
 ## Start streaming
 
 1. Open the hosted app and select your platform in **Basic → Channel Connection**.
-2. Enter a Twitch or Kick channel, or a YouTube Live video URL.
+2. Enter a Twitch, Kick or TikTok channel, or a YouTube Live video URL.
 3. Customize the layout, colors, ink, animations and annotations in settings.
 4. Apply your settings and use **Copy OBS URL**. Add that URL as a Browser Source
    in OBS, set its dimensions and position it in your scene.
@@ -27,7 +27,7 @@ of another generic chat widget.
 
 Twitch and Kick can connect without a login. Hosted YouTube Live requires a
 restricted YouTube Data API key configured by the deployment operator; local
-YouTube OAuth is also supported. No paid relay or external AI inference is
+YouTube OAuth and a public local YouTube reader are also supported. TikTok requires the local host or an authorized Chatterino feed. No paid relay or external AI inference is
 required by the artwork renderer.
 
 ## What makes it different
@@ -43,11 +43,30 @@ required by the artwork renderer.
 - **Local customization:** [local stickers](docs/LOCAL_STICKERS.md),
   [SVG Lab](docs/SVG_ROUGH_LAB.md), saved presets and chat history export.
 
+### Provider connections and cosmetics
+
+The current beta includes normalized Twitch replies, first-chat and reward indicators, native GIFs, personal 7TV emotes, Chatterino badges, Kick and YouTube role labels, and provider-supplied name paints. Incomplete Twitch emote catalogs retry independently of chat connections.
+
+Public YouTube chat can use the local Node reader without API credentials; official API key or OAuth takes precedence. TikTok LIVE uses the local Node host with the pinned connector, or the authorized Chatterino bridge. Availability depends on the upstream provider and TikTok signing configuration. These new readers have controlled browser integration coverage, not independent live-provider qualification. Local sources for the same room share an upstream connection; separate rooms remain isolated.
+
+### Chatterino native feed
+
+
+Basic → Channel Connection offers Auto (default), Direct Chatbus, and Chatterino only. Auto preserves explicitly configured Streamer.bot rooms, otherwise prefers the read-only native feed when Chatterino authorizes the exact selected channel. It closes a failed SSE stream before connecting through the normal provider route. Native-only reports failure instead. Direct Chatbus skips discovery. Copy OBS URL includes the preference, never the native access grant. Connection controls follow the chosen backend: Chatterino-only hides direct provider setup, an exact Streamer.bot room hides unused setup, and Auto keeps applicable fallback settings. Switching back restores the saved configuration.
+
+In Chatterino12, enable the local overlay stream and automatic discovery for explicitly shared channels. The existing bridge permits the Pages origin and local port 5219 only, with discovery on loopback port 5220. Sketchy's default local port 3000 uses direct connections in Auto; do not spoof origins or proxy the grants. To test locally on the approved origin, start Sketchy with `pnpm dev --host 127.0.0.1 --port 5219` only when that port is free. The browser may require local network permission. YouTube native discovery currently accepts exact video IDs, not channel handles.
+
+The native adapter accepts scoped live normalized messages and supported moderation events; native replay, audience/state snapshots and live identity updates are not projected. An SSE connection indicates bridge connectivity, not confirmed upstream provider health. `pnpm test:native-feed` exercises a real Chromium overlay with isolated discovery/SSE and local relay fixtures; it does not contact the running native service.
+
 ### Portable appearance and presets
 
 **Copy OBS URL** also includes a versioned, size-bounded style snapshot in the URL fragment. Layout, typography, colors, message ink, emote/badge ink and animation settings travel with the link, including values that match the defaults. Paste into a separate browser profile or OBS without repeating these controls. Local stickers, custom trigger rules, premium effects, editor theme and credentials are not included. The snapshot is source-specific and does not overwrite the receiving browser profile; edit the appearance and copy a new URL to update it. Legacy links without a style fragment continue to use the receiving profile. Malformed or unsupported snapshots are ignored with a browser-console warning. A snapshot is not encrypted; share links only as intended.
 
 Use **Settings Presets → Export JSON** to save the current editor appearance as a readable versioned file, including local PNG stickers, custom annotation rules and premium settings. **Import JSON** validates the complete file (maximum 2 MB) and loads it into the draft editor without changing the current channel or provider. Apply or OK commits the imported appearance; Cancel discards it. No account credentials or editor theme are exported. Files can contain custom usernames or other trigger text and embedded artwork; review before sharing. Loading a file does not automatically update previously copied OBS links.
+
+### Readability and emote sizing
+
+Wide emotes scale by height while retaining their proportions, including native, traced and animated media. Badges retain containment limits. Very wide traced artwork is uniformly reduced at the raster width budget. Username and text ink adapt for contrast; settings help, replies, role badges, event text and status indicators are easier to read. Large text retains adequate line height without expanding default message spacing.
 
 ### Contextual settings
 
@@ -95,7 +114,7 @@ Use `!bigemote Kappa` (or one available emote or local sticker) to show enlarged
 artwork in a separate region above chat without covering messages. One request
 is active at a time, with an eight-second global cooldown, six seconds of
 display after preparation, and a 30-second preparation cap. Clearing chat or
-moderation removes the display. Invalid commands remain ordinary messages.
+moderation removes the display. Live large-emote commands wait one second before artwork preparation to allow cancellation by moderation; ordinary chat and local previews are not delayed. Invalid commands remain ordinary messages.
 The closed Settings launcher hides when the pointer leaves the window on
 pointer-capable desktops; keyboard focus and touch remain supported.
 
@@ -152,8 +171,7 @@ pixel access. The local relay and OAuth server are not hosted by Pages.
 For YouTube on Pages, set the optional repository variable
 `PUBLIC_YOUTUBE_API_KEY` to an appropriately origin/API-restricted public
 client key. Do not set a private token or client secret in this variable.
-Without this configuration, YouTube requires the alternative configured host
-or local OAuth.
+Without this configuration, YouTube requires an authorized native feed, an alternative configured host, local OAuth or the local public reader.
 
 ### Optional provider credentials
 
@@ -197,7 +215,7 @@ is restricted. This is not an OSI-approved open-source license.
 Built with React, Rough.js, GSAP, VTracer, Rustorizer, and
 [Chatbus](https://github.com/myrqyry/chatbus). See [NOTICE](NOTICE) and
 [emoji attribution](public/emoji/README.md) for third-party terms.
-Not affiliated with Twitch, Kick, YouTube, 7TV, BTTV or FFZ.
+Not affiliated with Twitch, Kick, YouTube, TikTok, 7TV, BTTV or FFZ.
 
 ### Shared emote image access
 

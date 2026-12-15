@@ -75,9 +75,7 @@ const TabButton: React.FC<TabButtonProps> = memo(({ tab, label, icon, isActive, 
     type="button"
     onClick={onClick}
     aria-current={isActive ? 'page' : undefined}
-    className={`sketch-panel-tab font-bold relative transition-opacity duration-200 flex items-center ${compact ? 'min-w-0 px-1 py-1 text-base gap-1' : 'px-2 py-1.5 text-lg gap-2'} ${
-      isActive ? 'opacity-100' : 'opacity-60 hover:opacity-100'
-    }`}
+    className={`sketch-panel-tab font-bold relative transition-opacity duration-200 flex items-center ${compact ? 'min-w-0 px-1 py-1 text-base gap-1' : 'px-2 py-1.5 text-lg gap-2'} opacity-100`}
   >
     <span className="w-4 h-4">{icon}</span>
     {label}
@@ -203,7 +201,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = memo(({
                   )}
                   {pendingReset ? (
                     <div className="flex gap-2">
-                      <SketchyButton onClick={() => { setDraftSettings({ ...DEFAULT_SETTINGS, platform: draftSettings.platform, channel: draftSettings.channel, youtubeVideoId: draftSettings.youtubeVideoId }); setPendingReset(false); }} size="sm" variant="default" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} fillColor={themeColors.surfaceColor || themeColors.backgroundColor}>
+                      <SketchyButton onClick={() => { setDraftSettings({ ...DEFAULT_SETTINGS, platform: draftSettings.platform, chatProvider: draftSettings.chatProvider, channel: draftSettings.channel, youtubeVideoId: draftSettings.youtubeVideoId }); setPendingReset(false); }} size="sm" variant="default" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} fillColor={themeColors.surfaceColor || themeColors.backgroundColor}>
                         ✓ Confirm
                       </SketchyButton>
                       <SketchyButton onClick={() => { setPendingReset(false); }} size="sm" variant="default" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} fillColor={themeColors.surfaceColor || themeColors.backgroundColor}>

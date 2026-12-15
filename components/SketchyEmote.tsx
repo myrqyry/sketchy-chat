@@ -18,7 +18,7 @@ import { EmoteOverlayImages } from './EmoteOverlayStack';
 import { FfzEmoteEffects } from './FfzEmoteEffects';
 import { BttvEmoteEffects } from './BttvEmoteEffects';
 import { FFZ_EFFECT_FLAGS } from '../utils/ffzModifiers';
-import { fitSketchyDimensions } from '../utils/sketchyImage';
+import { fitSketchyDimensions, type ImageSizeFit } from '../utils/imageSizing';
 
 interface SketchyEmoteProps {
   src: string;
@@ -46,6 +46,7 @@ interface SketchyEmoteProps {
   liveSketch?: boolean;
   /** Dimensionless native fallback: fit the displayed image after it loads. */
   fitSourceDimensions?: boolean;
+  sizeFit?: ImageSizeFit;
   /** Whether a static badge should show its Rough.js frame. */
   sketchFrame?: boolean;
   overlayLayers?: readonly EmoteLayer[];
@@ -118,6 +119,7 @@ const SketchyEmote: React.FC<SketchyEmoteProps> = memo(({
   shadowEnabled = false,
   liveSketch = false,
   fitSourceDimensions = false,
+  sizeFit = 'contain',
   sketchFrame = false,
   overlayLayers,
   overlaySources,
@@ -133,7 +135,7 @@ const SketchyEmote: React.FC<SketchyEmoteProps> = memo(({
   const [imgError, setImgError] = useState(false);
   const [intrinsic, setIntrinsic] = useState<{src: string; width: number; height: number} | null>(null);
   const fitted = fitSourceDimensions && intrinsic?.src === src
-    ? fitSketchyDimensions(intrinsic.width, intrinsic.height, Math.max(reservedWidth, reservedHeight))
+    ? fitSketchyDimensions(intrinsic.width, intrinsic.height, sizeFit==='height'?reservedHeight:Math.max(reservedWidth, reservedHeight),sizeFit)
     : {width: reservedWidth, height: reservedHeight};
   const { width, height } = fitted;
   const measureSource = useCallback((image: HTMLImageElement) => {

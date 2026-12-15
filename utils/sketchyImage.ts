@@ -10,6 +10,8 @@ import { isAnimatedWebp } from './animatedImage';
 import { streamAnimatedPixels, MAX_ANIMATION_BYTES, type StreamedPixelFrame } from './animatedFrames';
 import { getEmoteProxyUrl, parseApprovedEmoteSource } from './emoteSource';
 import { isNativeSvgSource, roughenNativeSvg } from './nativeSvg';
+import {fitSketchyDimensions,type ImageSizeFit} from './imageSizing';
+export {fitSketchyDimensions} from './imageSizing';
 import type { ImageRoughSettings } from '../vendor/svg-roughifier/src/roughSettings';
 
 export interface SketchyImageOptions {
@@ -20,6 +22,7 @@ export interface SketchyImageOptions {
   stroke?: string;
   background?: string;
   size?: number;
+  sizeFit?: ImageSizeFit;
   strokeWidth?: number;
   boilFrames?: number;
   optimizeLongEmotes?: boolean;
@@ -34,19 +37,10 @@ const CACHE_VERSION = 22; // raw frame snapshots and shared lossless ink atlases
 const sketchyImageCache = createImageResultCache(500, 32 * 1024 * 1024);
 const conversionQueue = createConversionQueue(4, 48);
 
-/** Read intrinsic dimensions without canvas access or CORS permission.
- * Browsers can display animated frames natively even when pixels are tainted.
- */
-export const fitSketchyDimensions = (width: number, height: number, maxSize: number) => {
-  if (!(width > 0 && height > 0)) return {width:maxSize,height:maxSize};
-  const scale = Math.min(maxSize / width, maxSize / height);
-  return { width:Math.max(1,Math.round(width*scale)), height:Math.max(1,Math.round(height*scale)) };
-};
-
-const nativeDimensions = (url:string, size:number):Promise<{width:number;height:number}> => new Promise(resolve => {
+const nativeDimensions = (url:string, size:number, sizeFit:ImageSizeFit = 'contain'):Promise<{width?:number;height?:number}> => new Promise(resolve => {
   const image = new Image();
   let settled=false;
-  const finish = (dimensions:{width:number;height:number}) => {
+  const finish = (dimensions:{width?:number;height?:number}) => {
     if(settled)return;
     settled=true;
     clearTimeout(timer);
@@ -55,9 +49,9 @@ const nativeDimensions = (url:string, size:number):Promise<{width:number;height:
     resolve(dimensions);
   };
   // Asset loading must never indefinitely block message display.
-  const timer = setTimeout(()=>{ finish({width:size,height:size}); },1700);
-  image.onload=()=>{ finish(fitSketchyDimensions(image.naturalWidth||image.width,image.naturalHeight||image.height,size)); };
-  image.onerror=()=>{ finish({width:size,height:size}); };
+  const timer = setTimeout(()=>{ finish(sizeFit==='height'?{}:{width:size,height:size}); },1700);
+  image.onload=()=>{ finish(fitSketchyDimensions(image.naturalWidth||image.width,image.naturalHeight||image.height,size,sizeFit)); };
+  image.onerror=()=>{ finish(sizeFit==='height'?{}:{width:size,height:size}); };
   image.src=url;
 });
 
@@ -68,6 +62,7 @@ function frameInkOptions(options: SketchyImageOptions, variant: number, roughnes
   const strength = Math.max(0, options.boilStrength ?? 1);
   return {
     size: options.size ?? 32,
+    sizeFit: options.sizeFit,
     roughness: Math.max(0.1,(options.roughness ?? 1.6) + roughnessOffset * strength),
     bowing: Math.max(0.1,(options.bowing ?? 1) + bowingOffset * strength),
     fillWeight: options.fillWeight, outlineRegions: options.outlineRegions,
@@ -107,7 +102,7 @@ const createSketchySvgDataUrl = async (url: string, options: SketchyImageOptions
     };
   } catch (err) {
     console.warn('[sketchyImage] sketchyConverter failed, falling back to original URL', err);
-    return { dataUrl: url, ...(await nativeDimensions(url,maxDim)),liveSketch:true };
+    return { dataUrl: url, ...(await nativeDimensions(url,maxDim,options.sizeFit)),liveSketch:true };
   }
 };
 
@@ -225,7 +220,7 @@ const createRoughAnimation = async (
     }
     await new Promise<void>(resolve=>{setTimeout(resolve,0);});
   }
-  for await (const source of streamAnimatedPixels(bytes,mimeType,options.size ?? 32)) {
+  for await (const source of streamAnimatedPixels(bytes,mimeType,options.size ?? 32,options.sizeFit)) {
     if(source.index===0){
       batch=[];
       retained=undefined;
@@ -304,7 +299,7 @@ export const getSketchyImage = (url: string, options: SketchyImageOptions = {}):
             return result;
           } catch (error) {
             console.warn('[sketchyImage] SVG conversion unavailable; keeping source', error);
-            return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true};
+            return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true};
           }
         }
 
@@ -316,7 +311,7 @@ export const getSketchyImage = (url: string, options: SketchyImageOptions = {}):
           } catch (error) {
             console.warn('[sketchyImage] GIF trace unavailable; keeping original animation', error);
             isNativeAnimation = true;
-            return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true};
+            return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true};
           }
         }
 
@@ -333,7 +328,7 @@ export const getSketchyImage = (url: string, options: SketchyImageOptions = {}):
             } catch (error) {
               console.warn('[sketchyImage] WebP trace unavailable; keeping original animation', error);
               isNativeAnimation = true;
-              return { dataUrl: url, ...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true };
+              return { dataUrl: url, ...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true };
             }
           }
         }
@@ -349,13 +344,13 @@ export const getSketchyImage = (url: string, options: SketchyImageOptions = {}):
           const declaredBytes = Number(inspected.headers?.get('content-length') ?? 0);
           if (declaredBytes > MAX_ANIMATION_BYTES) {
             isNativeAnimation = true;
-            return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true};
+            return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true};
           }
           if (mime === 'image/gif' || mime === 'image/webp' || mime === 'binary/octet-stream' || mime === 'application/octet-stream') {
             const bytes = await inspected.arrayBuffer();
             if (bytes.byteLength > MAX_ANIMATION_BYTES) {
               isNativeAnimation = true;
-              return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true};
+              return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true};
             }
             const header = new Uint8Array(bytes,0,Math.min(6,bytes.byteLength));
             const gif = mime === 'image/gif' || /^GIF8[79]a$/.test(String.fromCharCode(...header));
@@ -367,7 +362,7 @@ export const getSketchyImage = (url: string, options: SketchyImageOptions = {}):
               } catch (error) {
                 console.warn('[sketchyImage] Extensionless animation trace unavailable; retaining motion',error);
                 isNativeAnimation = true;
-                return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true};
+                return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true};
               }
             }
           }
@@ -402,7 +397,7 @@ export const getSketchyImage = (url: string, options: SketchyImageOptions = {}):
       console.warn('[sketchyImage] Warning: Original image dimensions may not match configured size');
       // The original image URL may have different dimensions than maxDim
       // We can't know the actual dimensions without loading it, so we use the configured size
-      return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32)),liveSketch:true};
+      return {dataUrl:url,...(await nativeDimensions(url,options.size ?? 32,options.sizeFit)),liveSketch:true};
     }
   })();
 

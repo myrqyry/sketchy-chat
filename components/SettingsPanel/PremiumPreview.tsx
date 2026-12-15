@@ -16,7 +16,7 @@ export const PremiumPreview: React.FC<Props> = ({ premiumStyle, renderConfig }) 
   const hasMaterial = renderConfig.printMaterial !== undefined && renderConfig.printMaterial !== "sketch";
   return (
     <PanelCard className="p-4">
-      <div className="text-xs text-current/50 mb-2">Live Preview</div>
+      <div className="sketch-help-text text-sm mb-2">Live Preview</div>
       <ScribbleBox
         roughness={renderConfig.roughness}
         bowing={renderConfig.bowing}

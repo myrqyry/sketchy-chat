@@ -1,3 +1,4 @@
+import {fitSketchyDimensions,type ImageSizeFit} from './imageSizing';
 import { parseGIF, decompressFrame } from 'gifuct-js';
 
 export interface DecodedSketchFrame {
@@ -47,11 +48,10 @@ const validateFrameCount = (count: number): void => {
   if (!Number.isInteger(count) || count < 1 || count > MAX_ANIMATION_FRAMES) throw new Error('Animated asset frame count exceeds limit');
 };
 
-const fitAnimationDimensions = (width: number, height: number, size: number) => {
+const fitAnimationDimensions = (width: number, height: number, size: number, sizeFit:ImageSizeFit='contain') => {
   // GIF disposal compositing uses a full-size canvas. Emotes never need huge source rasters.
   if (width < 1 || height < 1 || width > 512 || height > 512) throw new Error('Animated emote dimensions exceed budget');
-  const ratio = Math.min(1, size / width, size / height);
-  return {width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio))};
+  return fitSketchyDimensions(width,height,Math.min(size,sizeFit==='height'?height:Math.max(width,height)),sizeFit);
 };
 const frameDelay = (ms: number): number =>
   Math.max(10, Number.isFinite(ms) && ms > 0 ? Math.round(ms) : 100);
@@ -65,7 +65,7 @@ const makeCanvas = (width: number, height: number) => {
   return {canvas, context};
 };
 
-async function* decodeWebCodecs<T>(bytes: ArrayBuffer, mimeType: string, maxSize: number,capture:Capture<T>): AsyncGenerator<FrameMetadata & T, void> {
+async function* decodeWebCodecs<T>(bytes: ArrayBuffer, mimeType: string, maxSize: number,capture:Capture<T>,sizeFit:ImageSizeFit): AsyncGenerator<FrameMetadata & T, void> {
   const DecoderConstructor = (window as unknown as { ImageDecoder?: DecoderClass }).ImageDecoder;
   if (!DecoderConstructor) throw new Error('WebCodecs ImageDecoder unavailable');
   const decoder = new DecoderConstructor({data: bytes.slice(0), type: mimeType});
@@ -79,7 +79,7 @@ async function* decodeWebCodecs<T>(bytes: ArrayBuffer, mimeType: string, maxSize
       let frame: FrameMetadata & T;
       try {
         output ??= (() => {
-          const dims = fitAnimationDimensions(image.displayWidth,image.displayHeight,maxSize);
+          const dims = fitAnimationDimensions(image.displayWidth,image.displayHeight,maxSize,sizeFit);
           return makeCanvas(dims.width,dims.height);
         })();
         const {canvas,context}=output;
@@ -97,13 +97,13 @@ async function* decodeWebCodecs<T>(bytes: ArrayBuffer, mimeType: string, maxSize
   } finally { decoder.close(); }
 }
 
-function* decodeGifFallback<T>(bytes: ArrayBuffer, maxSize: number,capture:Capture<T>): Generator<FrameMetadata & T, void> {
+function* decodeGifFallback<T>(bytes: ArrayBuffer, maxSize: number,capture:Capture<T>,sizeFit:ImageSizeFit): Generator<FrameMetadata & T, void> {
   const parsed = parseGIF(bytes);
   const rawFrames = parsed.frames.filter(frame => 'image' in frame);
   validateFrameCount(rawFrames.length);
   const originalWidth = parsed.lsd.width;
   const originalHeight = parsed.lsd.height;
-  const dims = fitAnimationDimensions(originalWidth,originalHeight,maxSize);
+  const dims = fitAnimationDimensions(originalWidth,originalHeight,maxSize,sizeFit);
   const stage = makeCanvas(originalWidth,originalHeight);
   const output = makeCanvas(dims.width,dims.height);
 
@@ -133,26 +133,26 @@ function* decodeGifFallback<T>(bytes: ArrayBuffer, maxSize: number,capture:Captu
  * frame at a time. A GIF fallback restarts at index zero, so consumers must
  * discard an incomplete prefix before accepting the new sequence. */
 async function* streamCapturedFrames<T>(
-  bytes: ArrayBuffer, mimeType: 'image/gif' | 'image/webp', maxSize: number,capture:Capture<T>,
+  bytes: ArrayBuffer, mimeType: 'image/gif' | 'image/webp', maxSize: number,capture:Capture<T>,sizeFit:ImageSizeFit,
 ): AsyncGenerator<FrameMetadata & T, void> {
   if (!bytes.byteLength || bytes.byteLength > MAX_ANIMATION_BYTES) throw new Error('Animated asset exceeds byte limit');
   if (!['image/gif','image/webp'].includes(mimeType)) throw new Error('Unsupported animation type');
   try {
-    yield* decodeWebCodecs(bytes,mimeType,maxSize,capture);
+    yield* decodeWebCodecs(bytes,mimeType,maxSize,capture,sizeFit);
   } catch (error) {
     if (mimeType !== 'image/gif') throw error;
-    yield* decodeGifFallback(bytes,maxSize,capture);
+    yield* decodeGifFallback(bytes,maxSize,capture,sizeFit);
   }
 }
 
 /** Production: immutable RGBA snapshots, no image encoding or reload. */
-export function streamAnimatedPixels(bytes:ArrayBuffer,mimeType:'image/gif'|'image/webp',maxSize:number):AsyncGenerator<StreamedPixelFrame,void>{
-  return streamCapturedFrames(bytes,mimeType,maxSize,(canvas,context)=>({pixels:context.getImageData(0,0,canvas.width,canvas.height)}));
+export function streamAnimatedPixels(bytes:ArrayBuffer,mimeType:'image/gif'|'image/webp',maxSize:number,sizeFit:ImageSizeFit='contain'):AsyncGenerator<StreamedPixelFrame,void>{
+  return streamCapturedFrames(bytes,mimeType,maxSize,(canvas,context)=>({pixels:context.getImageData(0,0,canvas.width,canvas.height)}),sizeFit);
 }
 
 /** PNG reference path for diagnostics and independent still-art comparison. */
-export function streamAnimatedFrames(bytes:ArrayBuffer,mimeType:'image/gif'|'image/webp',maxSize:number):AsyncGenerator<StreamedSketchFrame,void>{
-  return streamCapturedFrames(bytes,mimeType,maxSize,canvas=>({dataUrl:canvas.toDataURL('image/png')}));
+export function streamAnimatedFrames(bytes:ArrayBuffer,mimeType:'image/gif'|'image/webp',maxSize:number,sizeFit:ImageSizeFit='contain'):AsyncGenerator<StreamedSketchFrame,void>{
+  return streamCapturedFrames(bytes,mimeType,maxSize,canvas=>({dataUrl:canvas.toDataURL('image/png')}),sizeFit);
 }
 
 /** Collecting convenience API for diagnostics; production conversion consumes

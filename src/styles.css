@@ -149,8 +149,11 @@
 }
 .chat-preview-sample-label {
   margin: 0 0 6px;
-  color: rgba(220, 210, 235, 0.75);
-  font-size: 0.7rem;
+  color: #fff;
+  background: #30303c;
+  padding: 3px 7px;
+  border-radius: 3px;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.025em;
   text-align: right;
@@ -209,8 +212,8 @@
   line-height: 1.25;
 }
 .sketch-panel-tab {
-  font-size: 0.85rem;
-  letter-spacing: -0.035em;
+  font-size: 0.875rem;
+  letter-spacing: 0;
   white-space: nowrap;
   line-height: 1.15;
   padding-bottom: 9px;
@@ -343,8 +346,8 @@
 }
 .stage-control-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .stage-control-row + .stage-control-row { margin-top: 4px; }
-.stage-control-label { font-size: .75rem; font-weight: 700; margin-right: 4px; }
-.stage-background-label { display: flex; align-items: center; gap: 4px; font-size: .75rem; }
+.stage-control-label { font-size: .875rem; font-weight: 700; margin-right: 4px; }
+.stage-background-label { display: flex; align-items: center; gap: 4px; font-size: .875rem; }
 .stage-background-label > div { width: 100px; }
 .chat-screen-editing .chat-board.chat-preview[data-stage-background="light"] { background: #e9e6df; }
 .chat-screen-editing .chat-board.chat-preview[data-stage-background="dark"] { background: #17191e; }
@@ -358,7 +361,7 @@
 @media (max-width: 767px) {
   .stage-controls { max-height: 48%; overflow: auto; padding: 3px; }
   .stage-control-row:first-child { padding-right: 84px; }
-  .stage-controls button { min-height: 24px; font-size: .75rem; }
+  .stage-controls button { min-height: 30px; font-size: .8125rem; }
 }
 
 /* Authored event artwork: two different physical objects, not recolored
@@ -447,7 +450,7 @@
 @media (max-width: 767px) {
   .stage-alert > .event-alert-anchor { top: 0; padding-top: 0; }
   .stage-alert .event-artwork { width: min(100%, 315px); }
-  .stage-alert .event-message { -webkit-line-clamp: 1; font-size: 11px; }
+  .stage-alert .event-message { -webkit-line-clamp: 2; font-size: 13px; }
   .stage-alert .event-person { font-size: 19px; }
   .stage-alert .membership-copy, .stage-alert .arrival-copy { gap: 3px; padding-block: 4px; }
   .stage-alert .membership-seal { width: min(100%, 48px); }
@@ -512,8 +515,17 @@
 .event-artwork .event-person,.gift-address strong { font-family:'Mansalva','Comic Sans MS',cursive; font-weight:700; }
 .event-artwork .event-message,.membership-kicker,.gift-letter-title { font-family:'Indie Flower','Comic Sans MS',cursive; font-weight:700; }
 .event-artwork .event-message { font-size:15px; }
-@media (max-height:400px),(max-width:767px) { .event-artwork .event-message { font-size:12px; } }
+@media (max-height:400px),(max-width:767px) { .event-artwork .event-message { font-size:13px; } }
 
 .event-ink-doodle { display:block; width:32px; height:18px; flex:0 0 auto; overflow:visible; }
 .arrival-paper,.gift-flap { isolation:isolate; }
 .membership-footer,.gift-letter-footer { align-items:center; }
+
+/* Stable, legible editor copy; decorative ink and user-selected message
+   typography remain independent. */
+.sketch-settings-panel .sketch-help-text {
+  opacity: 1; line-height: 1.4; overflow-wrap: anywhere;
+}
+.sketch-settings-panel [role="alert"] { color: inherit; border-inline-start: 2px solid currentColor; padding-inline-start: .5rem; }
+.sketch-settings-panel :where(button, input, textarea, [role="slider"]):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+[data-connection-status] { overflow-wrap: anywhere; }

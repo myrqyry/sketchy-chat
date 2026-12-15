@@ -139,7 +139,7 @@ export const PerformanceStats: React.FC<Props> = memo(({ enabled = true, classNa
   if (!enabled) return null;
 
   return (
-    <div ref={containerRef} className={`fixed top-4 left-4 z-50 font-mono text-[10px] p-2 text-white relative ${className}`}>
+    <div ref={containerRef} className={`fixed top-4 left-4 z-50 font-mono text-xs p-2 text-white bg-[#18212b] rounded-md relative ${className}`}>
       <svg
         ref={svgRef}
         className="absolute inset-0 w-full h-full pointer-events-none"
@@ -147,25 +147,25 @@ export const PerformanceStats: React.FC<Props> = memo(({ enabled = true, classNa
       />
       <div className="relative z-10 flex flex-col gap-1">
         <div className="flex justify-between gap-4">
-          <span className="opacity-70">FPS:</span>
+          <span>FPS:</span>
           <span className={`${fpsColor} font-bold min-w-[40px] text-right`}>{metrics.fps}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="opacity-70">Frame:</span>
+          <span>Frame:</span>
           <span className="text-blue-300 min-w-[40px] text-right">{metrics.renderTime}ms</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="opacity-70">Dropped:</span>
-          <span className={metrics.droppedFrames > 0 ? 'text-orange-400' : 'text-white/70'}>{metrics.droppedFrames}/s</span>
+          <span>Dropped:</span>
+          <span className={metrics.droppedFrames > 0 ? 'text-orange-400' : 'text-white'}>{metrics.droppedFrames}/s</span>
         </div>
         {metrics.memoryUsed > 0 && (
           <div className="flex justify-between gap-4">
-            <span className="opacity-70">Memory:</span>
+            <span>Memory:</span>
             <span className="text-purple-300 min-w-[40px] text-right">{metrics.memoryUsed}MB</span>
           </div>
         )}
         <div className="flex justify-between gap-4">
-          <span className="opacity-70">GSAP:</span>
+          <span>GSAP:</span>
           <span className="text-cyan-300 min-w-[40px] text-right">{gsap.ticker.frame}</span>
         </div>
       </div>

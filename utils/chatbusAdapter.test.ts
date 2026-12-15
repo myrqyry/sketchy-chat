@@ -5,6 +5,7 @@ import {
   chatbusMessageMutation,
   chatbusMessageTags,
   toSketchyChatMessage,
+  toSketchyAnonymousTwitchMessage,
   toSketchySystemEvent,
 } from './chatbusAdapter';
 
@@ -68,6 +69,47 @@ describe('chatbusAdapter', () => {
       type: 'emote',
       id: '25',
     }));
+  });
+
+  it('preserves provider reply context, source and traits without manufacturing missing data', () => {
+    const message=messageFixture();
+    message.reply={parentMessageId:'parent',parentDisplayName:'Ink',parentMessageBody:'Earlier message'};
+    message.traits={firstMessage:true,highlighted:true,customRewardId:'reward-1'};
+    message.source={channelId:'99',channelName:'other-channel',messageId:'original'};
+    expect(toSketchyChatMessage(message,DEFAULT_SETTINGS,{})).toMatchObject({
+      platform:'twitch',channelId:'42',channelName:'streamer',reply:message.reply,traits:message.traits,source:message.source,
+    });
+    expect(toSketchyChatMessage(messageFixture(),DEFAULT_SETTINGS,{}).reply).toBeUndefined();
+  });
+
+  it('uses the shared IRC normalizer for anonymous replies, first-chat metadata, personal emotes and native GIFs', () => {
+    const line=String.raw`@id=anon-1;room-id=42;user-id=7;display-name=Viewer;first-msg=1;reply-parent-msg-id=p1;reply-parent-display-name=Ink;reply-parent-msg-body=Hi\sthere;source-room-id=99;gifs=9-11|gif-id|https://media.giphy.com/media/demo/giphy.gif :viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #streamer :PERSONAL GIF`;
+    const personal={PERSONAL:{id:'p',code:'PERSONAL',url:'https://cdn.7tv.app/emote/p/2x.webp',provider:'7tv' as const,zeroWidth:false}};
+    const result=toSketchyAnonymousTwitchMessage(line,'streamer',DEFAULT_SETTINGS,{}, {},()=>personal);
+    expect(result).toMatchObject({id:'anon-1',platform:'twitch',channelId:'42',reply:{parentDisplayName:'Ink',parentMessageBody:'Hi there'},traits:{firstMessage:true},source:{channelId:'99'}});
+    expect(result?.parsedContent).toContainEqual(expect.objectContaining({type:'emote',alt:'PERSONAL',src:personal.PERSONAL.url}));
+    expect(result?.parsedContent).toContainEqual(expect.objectContaining({type:'emote',alt:'GIF',src:'https://media.giphy.com/media/demo/giphy.gif'}));
+    expect(toSketchyAnonymousTwitchMessage(line,'different',DEFAULT_SETTINGS,{},{})).toBeNull();
+  });
+
+  it('does not treat arbitrary URLs as native media and retains literal text for unsafe media', () => {
+    const message=messageFixture();
+    message.fragments=[{type:'media',mediaType:'gif',text:'unsafe',url:'javascript:alert(1)'},{type:'text',text:' https://example.com/random.gif'}];
+    const parsed=toSketchyChatMessage(message,DEFAULT_SETTINGS,{}).parsedContent;
+    expect(parsed.some(node=>node.type==='emote')).toBe(false);
+  });
+
+  it('retains native Kick and YouTube badge references and normalized 7TV paint', () => {
+    const message=messageFixture();
+    message.platform='kick';message.user.platform='kick';
+    message.user.badgeRefs=[{provider:'kick',id:'moderator'},{provider:'kick',id:'sub_gifter',version:'25'}];
+    message.user.namePaint={id:'paint',provider:'7tv',layers:[{kind:'solid',color:0xff123456,opacity:0.7}]};
+    const result=toSketchyChatMessage(message,DEFAULT_SETTINGS,{});
+    expect(result.badgeRefs).toEqual(message.user.badgeRefs);
+    expect(result.sevenTVPaint).toEqual({layers:[{color:'rgba(18, 52, 86, 1)',opacity:0.7}]});
+    message.platform='youtube';message.user.platform='youtube';
+    message.user.badgeRefs=[{provider:'youtube',id:'member'}];
+    expect(toSketchyChatMessage(message,DEFAULT_SETTINGS,{}).badgeRefs).toEqual(message.user.badgeRefs);
   });
 
   it('keeps normalized third-party user badges for Sketchy rendering without duplicating native badges', () => {

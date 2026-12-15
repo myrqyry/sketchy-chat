@@ -261,7 +261,7 @@ export const TriggersTab: React.FC<Props> = React.memo(({
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-2 pb-4">
           {settings.triggerRules.length === 0 ? (
             <PanelCard className="col-span-full py-12 text-center">
-              <PanelText className="text-2xl font-bold opacity-30 italic">No active rules found. Create one above!</PanelText>
+              <PanelText className="sketch-help-text text-base font-bold">No active rules found. Create one above!</PanelText>
             </PanelCard>
           ) : (
             settings.triggerRules.map((rule) => {
@@ -273,14 +273,14 @@ export const TriggersTab: React.FC<Props> = React.memo(({
                 >
                   <div className="flex flex-col gap-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-black opacity-60 bg-current/10 px-1.5 rounded">{rule.type}</span>
+                      <span className="text-sm font-bold bg-current/10 px-1.5 rounded">{rule.type}</span>
                       <span className="text-xl font-bold truncate max-w-[150px]">{rule.pattern}</span>
                       <span className="text-lg opacity-40">➞</span>
                       <span className="text-xl font-black italic" style={{ color: rule.color || 'inherit' }}>
                         {effectMeta?.emoji} {effectMeta?.label ?? rule.effect}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold opacity-60 italic">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-semibold">
                       {contentEffect(rule.effect) && <span>Intensity: {rule.intensity || 5}</span>}
                       {contentEffect(rule.effect) && rule.rtl && <span>• RTL Reveal</span>}
                       {contentEffect(rule.effect) && settings.enableTextWrapping && rule.multiline === false && <span>• Single Line</span>}

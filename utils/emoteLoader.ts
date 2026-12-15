@@ -66,9 +66,10 @@ export const replaceMetadataLessSevenTvChannelEmotes = (
 export const loadEmotesDetailed = async (
   channel: string,
   signal?: AbortSignal,
+  bypassCache = false,
 ): Promise<SketchyEmoteLoadResult> => {
   const normalizedChannel = channel.trim().toLowerCase();
-  let result = await fetchChannelEmotesDetailed(normalizedChannel, { signal });
+  let result = await fetchChannelEmotesDetailed(normalizedChannel, { signal, ...(bypassCache ? { bypassCache: true } : {}) });
 
   // Older Chatbus cache entries may predate retained candidate metadata.
   // Recover it once from the network so live 7TV updates can preserve scope/collision semantics.

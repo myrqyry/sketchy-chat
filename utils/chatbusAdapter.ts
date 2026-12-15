@@ -1,3 +1,4 @@
+import { normalizeTwitchIrcFrame, parseTwitchIrcLine, type EmoteSet } from '@myrqyry/chatbus';
 import type {
   ChatEvent,
   ChatMessage as ChatbusMessage,
@@ -15,6 +16,7 @@ import { withLocalStickers } from './localStickers';
 import { buildChatMessage } from './buildChatMessage';
 import { applyBttvPrefixes, composeEmoteLayers, parseMessage } from './chatParser';
 import { ffzEffectFlagsFromEmote } from './ffzModifiers';
+import { sketchyNamePaint } from './sevenTVLoader';
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -137,6 +139,19 @@ function parseChatbusFragments(message: ChatbusMessage, settings: AppSettings, e
       });
       continue;
     }
+    if (fragment.type === 'media') {
+      // Only explicitly normalized provider media, never arbitrary links in chat.
+      let safe = false;
+      try {
+        const url = new URL(fragment.url);
+        safe = fragment.url.length <= 4096 && url.protocol === 'https:' && !url.username && !url.password;
+      } catch { /* Preserve the literal fallback below. */ }
+      if (safe) {
+        parsed.push({ type: 'emote', src: fragment.url, alt: fragment.alt || fragment.text, id: fragment.id,
+          annotation: settings.autoHighlightEmotes ? settings.annotationStyle : undefined });
+      } else parseText(fragment.text);
+      continue;
+    }
     if (fragment.type === 'cheermote' && fragment.emote) {
       parsed.push({
         type: 'emote', src: fragment.emote.url, alt: fragment.text,
@@ -154,6 +169,7 @@ export const toSketchyChatMessage = (
   message: ChatbusMessage,
   settings: AppSettings,
   emotes: EmoteMap,
+  nativeArtwork = false,
 ): ChatMessage => {
   const resolved = withLocalStickers(messageEmotes(message, emotes), settings.localStickers);
   const built = buildChatMessage(chatbusMessageTags(message), message.text, settings, resolved);
@@ -168,17 +184,43 @@ export const toSketchyChatMessage = (
       if (node.type === 'emote') node.annotation = 'circle';
     }
   }
+  const paint = message.user.namePaint?.provider === '7tv' ? sketchyNamePaint(message.user.namePaint) : null;
   return {
     ...built,
     parsedContent,
     isEmoteOnly,
     timestamp: message.timestamp,
     platformUserId: message.user.id,
-    ...(message.user.badges?.some(badge => badge.provider !== 'twitch')
-      ? { cosmeticBadges: message.user.badges.filter(badge => badge.provider !== 'twitch') }
+    platform: message.platform,
+    ...(message.user.badgeRefs?.length ? { badgeRefs: message.user.badgeRefs.map(ref => ({ ...ref })) } : {}),
+    ...(paint ? { sevenTVPaint: paint } : {}),
+    ...(message.channelId ? { channelId: message.channelId } : {}),
+    ...(message.channelName ? { channelName: message.channelName } : {}),
+    ...(message.reply ? { reply: { ...message.reply } } : {}),
+    ...(message.traits ? { traits: { ...message.traits } } : {}),
+    ...(message.source ? { source: { ...message.source } } : {}),
+    ...(message.user.badges?.some(badge => nativeArtwork || badge.provider !== 'twitch')
+      ? { cosmeticBadges: message.user.badges.filter(badge => nativeArtwork || badge.provider !== 'twitch') }
       : {}),
   };
 };
+
+/** TMI owns the anonymous socket; normalize its original PRIVMSG via Chatbus.
+ * No duplicated tag parser, provider fetch, or second connection. */
+export function toSketchyAnonymousTwitchMessage(
+  raw: string, channel: string, settings: AppSettings, emotes: EmoteMap, channelEmotes: EmoteSet,
+  getPersonalEmotes?: (userId: string) => EmoteSet,
+): ChatMessage | null {
+  const frame = parseTwitchIrcLine(raw);
+  if (!frame || frame.command !== 'PRIVMSG') return null;
+  const personal = frame.tags['user-id'] ? getPersonalEmotes?.(frame.tags['user-id']) : undefined;
+  const effectiveEmotes = personal && Object.keys(personal).length ? { ...channelEmotes, ...personal } : channelEmotes;
+  const event = normalizeTwitchIrcFrame(frame, { channel, emotes: effectiveEmotes });
+  if (!event?.message) return null;
+  const message = toSketchyChatMessage(event.message, settings, emotes);
+  if (message.traits?.messageType === 'action') message.parsedContent.unshift({ type: 'text', content: '* ' });
+  return message;
+}
 
 const notificationData = (event: ChatEvent) => {
   const data = asRecord(event.data);

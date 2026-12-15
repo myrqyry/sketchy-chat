@@ -16,5 +16,5 @@ export function imageRenderKey(options: SketchyImageOptions): string {
     options.boilStrength ?? 1,
     options.vectorStyle ?? 'classic',
     JSON.stringify(options.roughOptions ?? {}),
-  ].join('|');
+  ].join('|') + (options.sizeFit==='height'?'|height-fit':'');
 }

@@ -1,3 +1,4 @@
+import {readableInk,messageLineHeight} from '../utils/readability';
 import { resolveMessageArtworkPadding } from '../utils/messageSpacing';
 /**
  * ChatMessageItem - Enhanced Chat Message Component
@@ -33,7 +34,7 @@ import { EmoteOverlayStack } from './EmoteOverlayStack';
 import { FfzEmoteEffects } from './FfzEmoteEffects';
 import { BttvEmoteEffects } from './BttvEmoteEffects';
 import { FFZ_EFFECT_FLAGS } from '../utils/ffzModifiers';
-import { badgeImageUrl } from '../utils/viewerBadges';
+import { badgeImageUrl, nativeRoleFallbacks } from '../utils/viewerBadges';
 import { PaintedUsername } from './PaintedUsername';
 import { getThemeColors } from '../utils/colors';
 import { resolveMaterialColors } from '../utils/printMaterials';
@@ -83,6 +84,7 @@ interface MessageContentProps {
   emoteLoading: Set<string>;
   sketchyEmotes?: boolean;
   emoteSizeMultiplier?: number;
+  emoteSizeFit?: 'height' | 'contain';
   emoteInkRoughness?: number;
   emoteInkStrokeWidth?: number;
   allowOverflow?: boolean;
@@ -109,6 +111,7 @@ export const MessageContent: React.FC<MessageContentProps> = memo(({
   emoteLoading,
   sketchyEmotes = false,
   emoteSizeMultiplier = 1,
+  emoteSizeFit = 'height',
   emoteInkRoughness = 1.4,
   emoteInkStrokeWidth = 1.2,
   allowOverflow = true,
@@ -277,6 +280,7 @@ export const MessageContent: React.FC<MessageContentProps> = memo(({
                       roughness={emoteInkRoughness}
                       strokeWidth={emoteInkStrokeWidth}
                       fitSourceDimensions={fitSourceDimensions}
+                      sizeFit={emoteSizeFit}
                       overlayLayers={fitSourceDimensions ? node.overlays : undefined}
                       overlaySources={emoteSources}
                       overlayLoading={emoteLoading}
@@ -329,6 +333,7 @@ export const MessageContent: React.FC<MessageContentProps> = memo(({
                   roughness={emoteInkRoughness}
                   strokeWidth={emoteInkStrokeWidth}
                   fitSourceDimensions={fitSourceDimensions}
+                  sizeFit={emoteSizeFit}
                   sketchFrame={false}
                   boilFrameDuration={0.15 / Math.max(0.5, animationSpeed)}
                   shadowEnabled={shadowEnabled}
@@ -514,6 +519,7 @@ const ChatMessageItem: React.FC<Props> = ({
     fillWeight: emoteFillWeight ?? fillWeight,
     bowing: bowing ?? 1,
     size: Math.round(36 * emoteSizeMultiplier),
+    sizeFit: 'height' as const,
     stroke: strokeColor,
     background: backgroundColor,
     strokeWidth: emoteStrokeWidth,
@@ -912,8 +918,12 @@ const ChatMessageItem: React.FC<Props> = ({
         />
       );
     }
+    for (const { key, label } of nativeRoleFallbacks(message.badgeRefs ?? [], message.cosmeticBadges ?? [])) {
+      badges.push(<span key={key} data-native-role={key} className="inline-block whitespace-nowrap leading-tight border border-current rounded-sm px-0.5 font-bold"
+        style={{ color: readableInk(strokeColor,backgroundColor), fontSize: Math.max(10, badgeSize * 0.55) }}>{label}</span>);
+    }
     return badges;
-  }, [message.badges, message.cosmeticBadges, badgesMap, sketchyBadgeSources, badgeSize, roughness, strokeColor, backgroundColor, badgeStrokeWidth, shadowEnabled, sketchyBadges]);
+  }, [message.badges, message.cosmeticBadges, message.badgeRefs, badgesMap, sketchyBadgeSources, badgeSize, roughness, strokeColor, backgroundColor, badgeStrokeWidth, shadowEnabled, sketchyBadges]);
 
   // Container class names based on chat mode
   const containerClasses = `origin-left chat-message ${modeStyles.wrapper}`;
@@ -1047,7 +1057,18 @@ const ChatMessageItem: React.FC<Props> = ({
   const contentFontPx = 14 * textSizeMultiplier;
   // Reduce excessive multiline gaps at large text sizes while preserving
   // readable line boxes at the smallest text settings.
-  const contentLinePx = Math.min(contentFontPx * 1.2, contentFontPx * 0.65 + 8);
+  const contentLinePx = messageLineHeight(contentFontPx);
+  const contentInk = readableInk(textColor,backgroundColor);
+  const usernameInk = readableInk(userColorMessageBoxes || (printMaterial !== undefined && printMaterial !== "sketch" && printMaterialPalette !== false) ? strokeColor : (message.color || strokeColor),backgroundColor);
+
+  const replyName = (message.reply?.parentDisplayName || message.reply?.parentUsername || '').trim().slice(0, 40);
+  const replyQuote = (message.reply?.parentMessageBody || '').trim().slice(0, 80);
+  const replyContext = replyName || replyQuote ? `↳ ${replyName ? '@' + replyName + (replyQuote ? ': ' : '') : ''}${replyQuote}` : '';
+  const messageTraits = [
+    message.traits?.firstMessage === true ? 'First chat' : '',
+    message.traits?.highlighted === true ? 'Highlighted' : '',
+    message.traits?.customRewardId?.trim() ? 'Reward' : '',
+  ].filter(Boolean);
 
   const scribbleBoxContent = (
     <div className="flex items-start">
@@ -1062,7 +1083,7 @@ const ChatMessageItem: React.FC<Props> = ({
       >
         <div data-message-identity className="flex items-center gap-1 min-w-0 flex-wrap mb-0.5">
           {userBadges.length > 0 && (
-            <div data-message-badges className="shrink-0 flex items-center gap-0.5">
+            <div data-message-badges className="min-w-0 max-w-full flex flex-wrap items-center gap-0.5">
               {userBadges}
             </div>
           )}
@@ -1070,15 +1091,21 @@ const ChatMessageItem: React.FC<Props> = ({
              ref={usernameRef}
              text={message.username}
              fontSize={13 * textSizeMultiplier}
-             color={userColorMessageBoxes || (printMaterial !== undefined && printMaterial !== "sketch" && printMaterialPalette !== false) ? strokeColor : (message.color || strokeColor)}
+             color={usernameInk}
              paint={sevenTVPaintsEnabled ? message.sevenTVPaint : undefined}
            />
         </div>
+        {messageTraits.length > 0 && <div data-message-traits className="flex flex-wrap gap-x-2 leading-snug"
+          style={{ color: readableInk(strokeColor,backgroundColor), fontFamily: resolvedMessageFont, fontSize: Math.max(11,contentFontPx*.8) }}>
+          {messageTraits.map(trait => <span key={trait} className="italic underline decoration-dashed underline-offset-2">{trait}</span>)}
+        </div>}
+        {replyContext && <div data-message-reply dir="auto" className="min-w-0 truncate leading-snug"
+          style={{ color: contentInk, fontFamily: resolvedMessageFont, fontSize: Math.max(11,contentFontPx*.85) }}>{replyContext}</div>}
          <span
            ref={contentRef}
            className={`${contentClasses} block mt-1`}
            style={{ 
-              color: textColor,
+              color: contentInk,
               fontFamily: resolvedMessageFont,
               fontSize: `${String(contentFontPx)}px`,
               lineHeight: `${String(contentLinePx)}px`,

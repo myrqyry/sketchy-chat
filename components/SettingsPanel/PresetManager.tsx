@@ -278,7 +278,7 @@ export const PresetManager: React.FC<PresetManagerProps> = ({
         <SketchyButton onClick={() => { fileInput.current?.click(); }} size="sm" disabled={fileBusy}>Import JSON</SketchyButton>
         <SketchyButton onClick={handleExport} size="sm" disabled={fileBusy}>Export JSON</SketchyButton>
       </div>
-      <p className="text-xs opacity-75">Preset files include stickers, custom rules and premium settings, not your channel or credentials.</p>
+      <p className="sketch-help-text text-sm">Preset files include stickers, custom rules and premium settings, not your channel or credentials.</p>
       {fileStatus !== '' && <p role="status" className="text-xs">{fileStatus}</p>}
 
       {presets.length > 0 && (

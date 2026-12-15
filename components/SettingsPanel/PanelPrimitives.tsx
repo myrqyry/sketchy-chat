@@ -31,7 +31,7 @@ export const PanelSection: React.FC<PanelSectionProps> = ({
           <p className="sketch-panel-heading text-lg font-bold tracking-wide">
             {title}
           </p>
-          {description && <p className="text-base opacity-60 leading-tight">{description}</p>}
+          {description && <p className="sketch-help-text text-sm leading-snug">{description}</p>}
         </div>
         {action}
       </div>
@@ -62,5 +62,5 @@ interface PanelTextProps {
 }
 
 export const PanelText: React.FC<PanelTextProps> = ({ className = '', children }) => {
-  return <p className={`text-base opacity-60 leading-tight ${className}`.trim()}>{children}</p>;
+  return <p className={`sketch-help-text text-sm leading-snug ${className}`.trim()}>{children}</p>;
 };

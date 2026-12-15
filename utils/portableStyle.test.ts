@@ -24,7 +24,7 @@ describe('portable OBS style', () => {
     const source = { ...DEFAULT_SETTINGS, channel: 'private_channel', localStickers: [{ code: ':private:', url: 'data:image/png;base64,secret' }], premiumStyle: { glow: { color: '#123456', intensity: .5, pulse: false, pulseSpeed: 1 } } };
     const decoded = decodePortableStyle(encodePortableStyle(source));
     expect(decoded).toBeDefined();
-    for (const field of ['platform', 'channel', 'youtubeVideoId', 'localStickers', 'triggerRules', 'premiumStyle']) {
+    for (const field of ['platform', 'channel', 'youtubeVideoId', 'chatProvider', 'localStickers', 'triggerRules', 'premiumStyle']) {
       expect(decoded).not.toHaveProperty(field);
     }
   });
@@ -38,6 +38,13 @@ describe('portable OBS style', () => {
     expect(applyUrlOverrides(DEFAULT_SETTINGS, parseUrlParameters()).channel).toBe('legacy');
   });
 
+  it('copies only the native provider preference, never a bridge capability',()=>{
+    const url=buildObsUrl('https://example.test/?nativeLocal=secret#chatterino=secret',{...DEFAULT_SETTINGS,channel:'room',chatProvider:'chatterino'});
+    expect(url.searchParams.get('chatProvider')).toBe('chatterino');
+    expect(url.href).not.toContain('secret');
+    history.replaceState({},'',url.search+url.hash);
+    expect(applyUrlOverrides(DEFAULT_SETTINGS,parseUrlParameters()).chatProvider).toBe('chatterino');
+  });
   it('normalizes YouTube source without copying unrelated search parameters', () => {
     const url = buildObsUrl('https://example.test/?channel=old&debug=true', {
       ...DEFAULT_SETTINGS, platform: 'youtube', youtubeVideoId: 'https://youtu.be/abc123XYZ_0',

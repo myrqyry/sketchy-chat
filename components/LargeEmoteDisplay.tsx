@@ -34,7 +34,7 @@ export function LargeEmoteDisplay({request,config,onReady}:{request:LargeEmoteRe
     <div className="large-emote-art" style={{width:size,height:size}}>
       <div style={{transform:'scale('+String(size/base)+')',fontSize:base,lineHeight:1}}>
         <MessageContent nodes={[node]} emoteSources={sources} emoteLoading={loading}
-          sketchyEmotes={config.sketchyEmotes} emoteSizeMultiplier={base/32}
+          sketchyEmotes={config.sketchyEmotes} emoteSizeMultiplier={base/32} emoteSizeFit="contain"
           emoteInkRoughness={config.emoteRoughness} emoteInkStrokeWidth={config.emoteStrokeWidth}
           strokeColor={colors.strokeColor} backgroundColor={colors.backgroundColor}
           animationSpeed={config.animationSpeed} animateScribble={config.animateScribble}/>

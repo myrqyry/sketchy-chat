@@ -48,7 +48,7 @@ export const LocalStickerPanel: React.FC<{
         <button type="button" onClick={() => input.current?.click()} disabled={busy || !code.trim() || stickers.length >= MAX_STICKERS}
           className="border border-current/40 rounded px-3 py-1 text-sm disabled:opacity-40">{busy ? 'Importing…' : 'Import PNG'}</button>
       </div>
-      <div className="text-xs opacity-70">{stickers.length}/{MAX_STICKERS} stickers · stored in this browser</div>
+      <div className="sketch-help-text text-sm">{stickers.length}/{MAX_STICKERS} stickers · stored in this browser</div>
       <div role="status" className="text-xs">{status}</div>
       <div className="grid grid-cols-2 gap-2">
         {stickers.map(sticker => <div key={sticker.code} className="flex items-center gap-2 border border-current/20 rounded p-1.5">

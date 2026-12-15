@@ -27,11 +27,12 @@ import {
 import { loadBadges } from '../utils/badgeLoader';
 import { buildChatMessage } from '../utils/buildChatMessage';
 import { seededRandom } from '../utils/seededRandom';
-import { chatbusMessageMutation, toSketchyChatMessage, toSketchySystemEvent } from '../utils/chatbusAdapter';
+import { chatbusMessageMutation, toSketchyChatMessage, toSketchySystemEvent, toSketchyAnonymousTwitchMessage } from '../utils/chatbusAdapter';
 import { getSevenTVPaint, clearSevenTVCache } from '../utils/sevenTVLoader';
 import { clearViewerBadgeCache, getViewerBadges } from '../utils/viewerBadges';
 import { useSettingsStore } from '../stores/settingsStore';
 import { sourceTarget } from '../utils/chatSource';
+import {discoverChatterino,connectNativeFeed,nativeDiscoveryAllowed,nativePreference} from '../utils/chatterinoSource';
 import { getYouTubeLocalAccessToken } from '../utils/localOAuth';
 import {getLocalChatbusRelayStatus} from '../utils/chatbusRelay';
 import {createBrowserChatSource} from '@myrqyry/chatbus/browser';
@@ -51,7 +52,7 @@ export const useSketchyChat = (settings: AppSettings) => {
   const nextAlertId = useCallback(() => `alert-${String(++alertSeqRef.current)}`, []);
   const sessionGenRef = useRef(0);
   const [connected, setConnected] = useState(false);
-  const {largeEmote,acceptLargeEmote,clearLargeEmote,removeLargeEmoteWhere,markLargeEmoteReady}=useLargeEmoteCommand();
+  const {largeEmote,acceptLargeEmote,clearLargeEmote,cancelPendingLargeEmotes,removeLargeEmoteWhere,markLargeEmoteReady}=useLargeEmoteCommand();
   const [messageState, setMessageState] = useState<MessageLifecycle<ChatMessage>>({
     active: [], retiring: [],
   });
@@ -121,7 +122,7 @@ export const useSketchyChat = (settings: AppSettings) => {
   const connectingRef = useRef(false);
   const isMountedRef = useRef(true);
   const assetLoadControllerRef = useRef<AbortController | null>(null);
-  const emoteRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const emoteRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 7TV paint batching — coalesce per-message paint patches into one rAF flush
   const pendingPaintsRef = useRef<Map<string, SevenTVPaint>>(new Map());
@@ -168,9 +169,9 @@ export const useSketchyChat = (settings: AppSettings) => {
         clearTimeout(alertTimeoutRef.current);
         alertTimeoutRef.current = null;
       }
-      if (emoteRefreshIntervalRef.current) {
-        clearInterval(emoteRefreshIntervalRef.current);
-        emoteRefreshIntervalRef.current = null;
+      if (emoteRefreshTimerRef.current) {
+        clearTimeout(emoteRefreshTimerRef.current);
+        emoteRefreshTimerRef.current = null;
       }
       if (giftBatchRef.current.timer) {
         clearTimeout(giftBatchRef.current.timer);
@@ -341,7 +342,7 @@ export const useSketchyChat = (settings: AppSettings) => {
     }
   }, []);
 
-  const handleConnectImpl = useCallback(async () => {
+  const handleConnectImpl = useCallback(async (forceDirect = false): Promise<void> => {
     if (connectingRef.current) return;
     connectingRef.current = true;
 
@@ -352,6 +353,7 @@ export const useSketchyChat = (settings: AppSettings) => {
     giftBatchRef.current = { count: 0, users: new Set(), timer: null };
 
     sessionGenRef.current += 1;
+    cancelPendingLargeEmotes();
     const myGen = sessionGenRef.current;
     assetLoadControllerRef.current?.abort();
     assetLoadControllerRef.current = null;
@@ -383,9 +385,9 @@ export const useSketchyChat = (settings: AppSettings) => {
     }
 
     if (!channelToConnect) {
-      if (emoteRefreshIntervalRef.current) {
-        clearInterval(emoteRefreshIntervalRef.current);
-        emoteRefreshIntervalRef.current = null;
+      if (emoteRefreshTimerRef.current) {
+        clearTimeout(emoteRefreshTimerRef.current);
+        emoteRefreshTimerRef.current = null;
       }
       setConnected(false);
       setConnectionState('idle');
@@ -421,17 +423,17 @@ export const useSketchyChat = (settings: AppSettings) => {
       pendingBadgesRef.current.clear();
 
       // Clear any existing emote refresh interval
-      if (emoteRefreshIntervalRef.current) {
-        clearInterval(emoteRefreshIntervalRef.current);
-        emoteRefreshIntervalRef.current = null;
+      if (emoteRefreshTimerRef.current) {
+        clearTimeout(emoteRefreshTimerRef.current);
+        emoteRefreshTimerRef.current = null;
       }
 
-      const appendMessage = (msg: ChatMessage, userId?: string, eventPlatform: ChatPlatform = 'twitch') => {
+      const appendMessage = (msg: ChatMessage, userId?: string, eventPlatform: ChatPlatform = 'twitch', nativeFeed = false) => {
         const msgTagged = { ...msg, sessionGen: myGen };
-        if(acceptLargeEmote(msgTagged))return;
+        if(acceptLargeEmote(msgTagged,true))return;
         // Current paint/badge enrichment is Twitch-ID based. Kick and YouTube
         // still retain their native Chatbus message fragments and role data.
-        if (eventPlatform === 'twitch' && settingsRef.current.sevenTVPaintsEnabled && userId) {
+        if (!nativeFeed && eventPlatform === 'twitch' && settingsRef.current.sevenTVPaintsEnabled && userId && !msg.sevenTVPaint) {
           void getSevenTVPaint(userId).then(paint => {
             if (!paint || sessionGenRef.current !== myGen) return;
             pendingPaintsRef.current.set(msg.id, paint);
@@ -440,7 +442,7 @@ export const useSketchyChat = (settings: AppSettings) => {
             console.warn('Failed to load 7TV paint:', error);
           });
         }
-        if (eventPlatform === 'twitch' && (userId || (msg.username && msg.username !== 'Anonymous'))) {
+        if (!nativeFeed && eventPlatform === 'twitch' && (userId || (msg.username && msg.username !== 'Anonymous'))) {
           void getViewerBadges(userId, msg.username).then(badges => {
             if (!badges.length || sessionGenRef.current !== myGen) return;
             pendingBadgesRef.current.set(msg.id, badges);
@@ -452,13 +454,14 @@ export const useSketchyChat = (settings: AppSettings) => {
         setMessageState(previous => appendMessageWithRetirement(previous, msgTagged, settingsRef.current.maxMessages));
       };
 
-      const handleChatbusEvent = (event: ChatEvent) => {
+      const handleChatbusEvent = (event: ChatEvent, nativeFeed = false) => {
         if (!isMountedRef.current || sessionGenRef.current !== myGen) return;
         if (event.message && (event.type === 'message' || event.type === 'cheer' || event.type === 'donation')) {
           appendMessage(
-            toSketchyChatMessage(event.message, settingsRef.current, emotesRef.current),
+            toSketchyChatMessage(event.message, settingsRef.current, emotesRef.current,nativeFeed),
             event.message.user.id,
             event.platform,
+            nativeFeed,
           );
         }
         const mutation = chatbusMessageMutation(event);
@@ -490,13 +493,16 @@ export const useSketchyChat = (settings: AppSettings) => {
           setActiveChannel(channelToConnect);
           setLatency(0);
         } else if (state === 'connecting' || state === 'reconnecting') {
+          cancelPendingLargeEmotes();
           setConnectionState('connecting');
         } else if (state === 'disconnected') {
+          cancelPendingLargeEmotes();
           setConnected(false);
           setConnectionState('disconnected');
           setActiveChannel(null);
           setLatency(0);
         } else if (state === 'error') {
+          cancelPendingLargeEmotes();
           setConnected(false);
           setConnectionState('error');
           setActiveChannel(null);
@@ -513,6 +519,35 @@ export const useSketchyChat = (settings: AppSettings) => {
       const configuredRoom = relay.streamerbotRoom;
       const useStreamerbot = relay.available && configuredRoom?.platform === platform &&
         configuredRoom.target === (platform === 'youtube' ? channelToConnect : channelToConnect.toLowerCase());
+      const preference = forceDirect ? 'chatbus' : nativePreference(currentSettings.chatProvider);
+      if (preference !== 'chatbus' && (!useStreamerbot || preference === 'chatterino')) {
+        const source = {platform,channel:channelToConnect};
+        const endpoint = nativeDiscoveryAllowed(globalThis.location?.origin ?? '')
+          ? await discoverChatterino(source,assetLoadController.signal) : null;
+        if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) return;
+        if (endpoint) {
+          const current = () => isMountedRef.current && sessionGenRef.current === myGen && !assetLoadController.signal.aborted;
+          chatbusConnectionRef.current = connectNativeFeed(endpoint,source,{
+            onEvent:event=>{if(current())handleChatbusEvent(event,true);},
+            onState:state=>{if(current())handleChatbusState(state);},
+            onGap:()=>{if(current())clearAllMessages();},
+            onFallback:async()=>{
+              if(!current())return;
+              if(preference==='chatterino'){
+                setConnected(false);setActiveChannel(null);setConnectionState('error');
+                setConnectionError('Native Chatterino feed unavailable; check channel sharing and browser permissions');
+                return;
+              }
+              // A new direct session invalidates late native callbacks. The
+              // native owner closes before invoking fallback.
+              await handleConnectImpl(true);
+            },
+          });
+          log.info('Using authorized native Chatterino feed');
+          return;
+        }
+        if(preference==='chatterino')throw Error('Native Chatterino feed unavailable; use an approved origin and share this channel in Chatterino');
+      }
       const connectLocalRelay = async () => {
         const connection = await connectChatbusRelay({
           platform,target:channelToConnect,signal:assetLoadController.signal,
@@ -520,9 +555,14 @@ export const useSketchyChat = (settings: AppSettings) => {
         });
         if (assetLoadController.signal.aborted || sessionGenRef.current !== myGen) { connection.close(); return; }
         chatbusConnectionRef.current = connection;
-        log.info(useStreamerbot ? 'Using configured local Streamer.bot relay' : 'Using local Chatbus relay for Kick transport');
+        log.info(useStreamerbot ? 'Using configured local Streamer.bot relay' : `Using local Chatbus relay for ${platform} transport`);
       };
       if (platform !== 'twitch' && useStreamerbot) {
+        await connectLocalRelay();
+        return;
+      }
+      if (platform === 'tiktok') {
+        if (!relay.available || !relay.platforms.includes('tiktok')) throw new Error('TikTok LIVE requires the local Sketchy Chat host');
         await connectLocalRelay();
         return;
       }
@@ -550,6 +590,10 @@ export const useSketchyChat = (settings: AppSettings) => {
         const apiKey = import.meta.env.VITE_YOUTUBE_API_KEY?.trim() || undefined;
         const accessToken = apiKey ? undefined : (await getYouTubeLocalAccessToken()) ?? undefined;
         if (!apiKey && !accessToken) {
+          if (relay.available && relay.platforms.includes('youtube') && /^[A-Za-z0-9_-]{11}$/.test(channelToConnect)) {
+            await connectLocalRelay();
+            return;
+          }
           throw new Error('Sign in to YouTube on the local Sketchy host, or configure VITE_YOUTUBE_API_KEY');
         }
         const connection = await connectYouTubeChat({
@@ -580,19 +624,43 @@ export const useSketchyChat = (settings: AppSettings) => {
       badgesRef.current = loadedBadges;
       setBadges(loadedBadges);
 
-      emoteRefreshIntervalRef.current = setInterval(async () => {
+      // Refresh independently of the chat connection. Incomplete catalogs
+      // retry promptly, then back off; successful loads restore the normal cadence.
+      let recoveryDelay = 15_000;
+      const active = () => isMountedRef.current && !assetLoadController.signal.aborted && sessionGenRef.current === myGen;
+      const scheduleRefresh = (delay: number) => {
+        if (!active()) return;
+        emoteRefreshTimerRef.current = setTimeout(() => {
+          emoteRefreshTimerRef.current = null;
+          void refreshEmotes();
+        }, delay);
+      };
+      const refreshEmotes = async () => {
+        if (!active()) return;
+        let complete = false;
         try {
-          const refreshed = await loadEmotesDetailed(channelToConnect, assetLoadController.signal);
-          if (!isMountedRef.current || sessionGenRef.current !== myGen) return;
+          const refreshed = await loadEmotesDetailed(channelToConnect, assetLoadController.signal, true);
+          if (!active()) return;
           emotesRef.current = refreshed.emotes;
           chatbusEmotesRef.current = refreshed.chatbusEmotes;
           emoteCandidatesRef.current = refreshed.candidates;
+          complete = refreshed.complete;
           clearSevenTVCache();
           log.info(`Refreshed emote set: ${String(Object.keys(refreshed.emotes).length)} emotes`);
         } catch (e) {
+          if (!active()) return;
           log.warn('Failed to refresh emote set', e);
         }
-      }, 5 * 60 * 1000);
+        if (complete) {
+          recoveryDelay = 15_000;
+          scheduleRefresh(300_000);
+        } else {
+          scheduleRefresh(recoveryDelay);
+          recoveryDelay = Math.min(300_000, recoveryDelay * 2);
+        }
+      };
+      scheduleRefresh(loadedEmoteResult.complete ? 300_000 : recoveryDelay);
+      if (!loadedEmoteResult.complete) recoveryDelay *= 2;
 
       const sevenTvReady = startSevenTvLive(channelToConnect, myGen, assetLoadController.signal);
 
@@ -655,35 +723,27 @@ export const useSketchyChat = (settings: AppSettings) => {
 
       const CONNECT_TIMEOUT_MS = 15000;
 
-      const buildMessage = (
-        tags: tmi.ChatUserstate,
-        rawMessage: string,
-        contentOverride?: string
-      ): ChatMessage => {
-        return buildChatMessage(
-          tags,
-          rawMessage,
-          settingsRef.current,
-          emotesRef.current,
-          contentOverride
-        );
+      // TMI emits raw_message before its synchronous parsed callbacks. Keep
+      // just the current PRIVMSG (not a history/cache), and use only an exact ID.
+      let pendingIrc: string | undefined;
+      client.on('raw_message', (raw: { command?: unknown; raw?: unknown }) => {
+        pendingIrc = raw.command === 'PRIVMSG' && typeof raw.raw === 'string' ? raw.raw : undefined;
+      });
+      const buildMessage = (tags: tmi.ChatUserstate, rawMessage: string): ChatMessage => {
+        const raw = pendingIrc;
+        pendingIrc = undefined;
+        const projected = raw ? toSketchyAnonymousTwitchMessage(raw, channelToConnect, settingsRef.current,
+          emotesRef.current, chatbusEmotesRef.current, userId => sevenTvLiveRef.current?.personalEmotes(userId) ?? {}) : null;
+        if (projected && projected.id === tags.id) return projected;
+        const fallback = buildChatMessage(tags, rawMessage, settingsRef.current, emotesRef.current);
+        if (tags['message-type'] === 'action') fallback.parsedContent.unshift({ type: 'text', content: '* ' });
+        return fallback;
       };
 
-      client.on('message', (channel, tags, message, self) => {
-        if (self) return;
-        if (clientRef.current !== client) return;
-
+      // TMI emits both action and message for /me: consume only message.
+      client.on('message', (_channel, tags, message, self) => {
+        if (self || clientRef.current !== client) return;
         const newMessage = buildMessage(tags, message);
-        appendMessage(newMessage, tags['user-id']);
-      });
-
-      client.on('action', (channel, tags, message, self) => {
-        if (self) return;
-        if (clientRef.current !== client) return;
-        const newMessage = buildMessage(tags, message);
-        if (newMessage.parsedContent) {
-          newMessage.parsedContent.unshift({ type: 'text', content: '* ' });
-        }
         appendMessage(newMessage, tags['user-id']);
       });
 
@@ -711,6 +771,7 @@ export const useSketchyChat = (settings: AppSettings) => {
       });
       client.on('cheer', (channel, userstate, message) => {
         if (clientRef.current !== client) return;
+        if (pendingIrc) appendMessage(buildMessage(userstate, message), userstate['user-id']);
         triggerAlert({
           id: nextAlertId(),
           type: 'bits',
@@ -766,6 +827,7 @@ export const useSketchyChat = (settings: AppSettings) => {
       client.on('disconnected', (reason) => {
         if (clientRef.current !== client) return;
         console.debug(`Disconnected: ${reason}`);
+        cancelPendingLargeEmotes();
         setConnected(false);
         setConnectionState('disconnected');
         setActiveChannel(null);
@@ -785,6 +847,7 @@ export const useSketchyChat = (settings: AppSettings) => {
 
       client.on('reconnect', () => {
         if (clientRef.current !== client) return;
+        cancelPendingLargeEmotes();
         setConnectionState('connecting'); // show reconnecting UI
       });
 
@@ -809,13 +872,15 @@ export const useSketchyChat = (settings: AppSettings) => {
         if (connectTimeoutId != null) window.clearTimeout(connectTimeoutId);
       }
     } catch (err) {
+      if(sessionGenRef.current!==myGen)return;
+      assetLoadController.abort();
       chatbusConnectionRef.current?.close();
       chatbusConnectionRef.current = null;
       closeSevenTvLive();
       // Clear emote refresh interval on failed connection
-      if (emoteRefreshIntervalRef.current) {
-        clearInterval(emoteRefreshIntervalRef.current);
-        emoteRefreshIntervalRef.current = null;
+      if (emoteRefreshTimerRef.current) {
+        clearTimeout(emoteRefreshTimerRef.current);
+        emoteRefreshTimerRef.current = null;
       }
       if (client) {
         try {
@@ -834,17 +899,18 @@ export const useSketchyChat = (settings: AppSettings) => {
       setActiveChannel(null);
       setConnectionError(err instanceof Error ? err.message : 'Connection failed');
     } finally {
-      connectingRef.current = false;
+      if(sessionGenRef.current===myGen)connectingRef.current = false;
     }
-  }, [triggerAlert, batchGiftSub, nextAlertId, schedulePaintFlush, startSevenTvLive, deleteSingleMessage]);
+  }, [triggerAlert, batchGiftSub, nextAlertId, schedulePaintFlush, startSevenTvLive, deleteSingleMessage, cancelPendingLargeEmotes]);
 
   // handleConnectImpl is a stable useCallback (its deps are all stable
   // useCallbacks), so it can be returned directly without the stale-closure
   // risk that the previous handleConnectRef indirection was guarding against.
-  const handleConnect = handleConnectImpl;
+  const handleConnect = useCallback(() => handleConnectImpl(false), [handleConnectImpl]);
 
   const handleDisconnect = useCallback(async () => {
     sessionGenRef.current += 1; // invalidate any in-flight handleConnectImpl
+    cancelPendingLargeEmotes();
     assetLoadControllerRef.current?.abort();
     assetLoadControllerRef.current = null;
     connectingRef.current = false;
@@ -863,9 +929,9 @@ export const useSketchyChat = (settings: AppSettings) => {
     }
     
     // Clear emote refresh interval
-    if (emoteRefreshIntervalRef.current) {
-      clearInterval(emoteRefreshIntervalRef.current);
-      emoteRefreshIntervalRef.current = null;
+    if (emoteRefreshTimerRef.current) {
+      clearTimeout(emoteRefreshTimerRef.current);
+      emoteRefreshTimerRef.current = null;
     }
     
     setConnected(false);
@@ -878,7 +944,7 @@ export const useSketchyChat = (settings: AppSettings) => {
     emoteCandidatesRef.current = [];
     sevenTvChannelCodesRef.current = new Set();
     clearAllMessages();
-  }, []);
+  }, [cancelPendingLargeEmotes, clearAllMessages]);
 
   const clearMessages = useCallback(() => {
     clearAllMessages();

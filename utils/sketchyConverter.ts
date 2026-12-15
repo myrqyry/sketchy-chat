@@ -1,3 +1,4 @@
+import {fitSketchyDimensions,type ImageSizeFit} from './imageSizing';
 import type { RoughOptions } from '../types';
 import { traceRasterGeometry } from './rasterGeometry';
 import { traceRustorizer } from './rustorizerTrace';
@@ -15,6 +16,7 @@ import type { ImageRoughSettings } from '../vendor/svg-roughifier/src/roughSetti
 
 export interface SketchyConvertOptions extends Partial<RoughOptions> {
   size?: number;
+  sizeFit?: ImageSizeFit;
   background?: string;
   stroke?: string;
   preserveAspectRatio?: boolean;
@@ -61,14 +63,13 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** One interpolation policy for decoded pixels and ordinary images. */
-export async function prepareRasterForTrace(source:string|HTMLImageElement|ImageData,size:number){
+export async function prepareRasterForTrace(source:string|HTMLImageElement|ImageData,size:number,sizeFit:ImageSizeFit='contain'){
   const image=typeof source==='string'?await loadImage(source):source;
-  const scale=Math.min(size/image.width,size/image.height);
-  const width=Math.max(1,Math.round(image.width*scale));
-  const height=Math.max(1,Math.round(image.height*scale));
-  const upsample=Math.max(1,48/Math.min(width,height));
-  const traceWidth=Math.min(512,Math.ceil(width*upsample));
-  const traceHeight=Math.min(512,Math.ceil(height*upsample));
+  const {width,height}=fitSketchyDimensions(image.width,image.height,size,sizeFit);
+  const desiredUpsample=Math.max(1,48/Math.min(width,height));
+  const upsample=sizeFit==='height'?Math.min(512/Math.max(width,height),desiredUpsample):desiredUpsample;
+  const traceWidth=Math.max(1,Math.min(512,Math.ceil(width*upsample)));
+  const traceHeight=Math.max(1,Math.min(512,Math.ceil(height*upsample)));
   if('data' in image && image.width===traceWidth&&image.height===traceHeight)
     return {width,height,traceWidth,traceHeight,inkPixels:image.data};
   let drawable:CanvasImageSource;
@@ -104,7 +105,7 @@ export async function convertToSketchySvg(
     roughOptions,
   } = options;
 
-  const {width,height,traceWidth,traceHeight,inkPixels}=await prepareRasterForTrace(source,size);
+  const {width,height,traceWidth,traceHeight,inkPixels}=await prepareRasterForTrace(source,size,options.sizeFit);
 
   const {svg:initialTrace,strokes}=await traceRasterGeometry(inkPixels,traceWidth,traceHeight);
   let tracedSvg=initialTrace;

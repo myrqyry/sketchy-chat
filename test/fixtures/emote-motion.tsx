@@ -40,7 +40,7 @@ root.render(<div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1
 </div>);
 interface Proof {label:string;count:number;expected:number;sourceCount:number;ms:number;expectedMs:number;native:boolean;converted:boolean;uniqueBytes:number;elapsedMs:number;pages:number;tileParity:boolean;rawPixelMatches:number}
 declare global {interface Window {emoteMotionProof?:Proof[];emoteFrameParity?:boolean;geometryWorkerParity?:boolean;geometryWorkerStats?:{completed:number;compatibility:number};emoteLoaderProof:{sawPending:boolean;sawRaw:boolean;firstConvertedMs:number;pendingAfter3s:boolean}}}
-const inkOptions = {optimizeLongEmotes:renderConfig.optimizeLongEmotes,emoteFrameThreshold:renderConfig.emoteFrameThreshold,size:36,vectorStyle:'noto' as const,roughness:1.4,
+const inkOptions = {optimizeLongEmotes:renderConfig.optimizeLongEmotes,emoteFrameThreshold:renderConfig.emoteFrameThreshold,size:36,sizeFit:'height' as const,vectorStyle:'noto' as const,roughness:1.4,
   roughOptions:renderConfig.imageRoughOptions,fillWeight:1.5,bowing:renderConfig.bowing,
   strokeWidth:renderConfig.emoteStrokeWidth,boilFrames:1,
   boilStrength:Math.max(0.5,Math.min(2.5,renderConfig.boilIntensity/3))};
@@ -66,8 +66,8 @@ void Promise.all(assets.map(async asset=>{
     const response=await fetch(asset.url.startsWith('/')?asset.url:'/api/emote?url='+encodeURIComponent(asset.url));
     const bytes=await response.arrayBuffer();
     const mime=asset.label.startsWith('7TV')?'image/webp':'image/gif';
-    const referenceFrames=streamAnimatedFrames(bytes,mime,36);
-    const rawFrames=streamAnimatedPixels(bytes,mime,36);
+    const referenceFrames=streamAnimatedFrames(bytes,mime,36,'height');
+    const rawFrames=streamAnimatedPixels(bytes,mime,36,'height');
     const samples=new Map<number,string>();
     const expectedDurations:number[]=[];
     try{
@@ -79,8 +79,8 @@ void Promise.all(assets.map(async asset=>{
         }
         const index=reference.value.index;
         const [oldPixels,newPixels]=await Promise.all([
-          prepareRasterForTrace(reference.value.dataUrl,36),
-          prepareRasterForTrace(raw.value.pixels,36),
+          prepareRasterForTrace(reference.value.dataUrl,36,'height'),
+          prepareRasterForTrace(raw.value.pixels,36,'height'),
         ]);
         if(reference.value.index!==raw.value.index||reference.value.delayMs!==raw.value.delayMs||
           oldPixels.traceWidth!==newPixels.traceWidth||oldPixels.traceHeight!==newPixels.traceHeight||

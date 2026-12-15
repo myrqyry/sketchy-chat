@@ -24,6 +24,7 @@ import {
 } from './constants';
 import { CHAT_FONTS, normalizeChatFont } from '../../constants/chatFonts';
 import { getLocalChatbusRelayStatus, type LocalChatbusRelayStatus } from '../../utils/chatbusRelay';
+import { nativeDiscoveryAllowed, nativePreference } from '../../utils/chatterinoSource';
 import { CHAT_SOURCE_OPTIONS, normalizeYouTubeVideoId, sourceTarget } from '../../utils/chatSource';
 import { beginYouTubeLocalOAuth, disconnectYouTubeLocalOAuth, getYouTubeLocalOAuthStatus } from '../../utils/localOAuth';
 
@@ -49,16 +50,33 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
   const [copyError, setCopyError] = useState<string | null>(null);
   const [youtubeOAuth, setYoutubeOAuth] = useState({available:false, configured:false, connected:false});
-  const [streamerbotRoom,setStreamerbotRoom] = useState<LocalChatbusRelayStatus['streamerbotRoom']>();
-  const selectedStreamerbot = streamerbotRoom?.platform === settings.platform &&
-    streamerbotRoom.target === sourceTarget(settings.platform,settings.channel,settings.youtubeVideoId);
+  const [relayStatus,setRelayStatus]=useState<LocalChatbusRelayStatus | null>(null);
+  const preference = nativePreference(settings.chatProvider);
+  const directAllowed = preference !== 'chatterino';
+  const nativeAllowed = nativeDiscoveryAllowed(globalThis.location?.origin ?? '');
+  const relayPlatforms = relayStatus?.available ? relayStatus.platforms : [];
+  const target = sourceTarget(settings.platform,settings.channel,settings.youtubeVideoId);
+  const selectedStreamerbot = directAllowed && relayStatus?.available === true &&
+    relayStatus.streamerbotRoom?.platform === settings.platform &&
+    relayStatus.streamerbotRoom.target === target;
+  // Auto must retain fallback settings; a configured matching Streamer.bot
+  // room takes precedence over both direct provider credentials and discovery.
+  const showNativeHelp = preference === 'chatterino' ||
+    (preference === 'auto' && nativeAllowed && relayStatus !== null && !selectedStreamerbot);
+  const showDirectProvider = directAllowed && relayStatus !== null && !selectedStreamerbot;
+  const showYouTube = showDirectProvider && settings.platform === 'youtube';
+  const youtubeApiKeyConfigured = Boolean(import.meta.env.VITE_YOUTUBE_API_KEY?.trim());
+  const showYouTubeOAuth = showYouTube && !youtubeApiKeyConfigured;
   React.useEffect(()=>{
+    if(!directAllowed)return;
     const controller=new AbortController();
     void getLocalChatbusRelayStatus(undefined,controller.signal).then(status=>{
-      if(!controller.signal.aborted)setStreamerbotRoom(status.streamerbotRoom);
-    }).catch(()=>{});
+      if(!controller.signal.aborted)setRelayStatus(status);
+    }).catch(()=>{
+      if(!controller.signal.aborted)setRelayStatus({available:false,protocol:1,platforms:[]});
+    });
     return ()=>controller.abort();
-  },[]);
+  },[directAllowed]);
   const [youtubeOAuthError, setYoutubeOAuthError] = useState<string | null>(null);
 
   const refreshYouTubeOAuth = React.useCallback(async () => {
@@ -68,15 +86,16 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
   }, []);
 
   React.useEffect(() => {
-    if (settings.platform !== 'youtube') return;
+    if (!showYouTubeOAuth) return;
     void refreshYouTubeOAuth();
-  }, [settings.platform, refreshYouTubeOAuth]);
+  }, [showYouTubeOAuth, refreshYouTubeOAuth]);
 
   const handleYouTubeOAuthSignIn = async () => {
     setYoutubeOAuthError(null);
     try {
       const returnUrl = new URL(window.location.href);
       returnUrl.searchParams.set('platform', 'youtube');
+      returnUrl.searchParams.set('chatProvider', preference);
       returnUrl.searchParams.delete('channel');
       const videoId = normalizeYouTubeVideoId(settings.youtubeVideoId);
       if (videoId) returnUrl.searchParams.set('video', videoId);
@@ -134,7 +153,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
           <PanelSection
             title="Channel Connection" className="!space-y-1"
             action={
-              (settings.platform === 'youtube' ? normalizeYouTubeVideoId(settings.youtubeVideoId) : settings.channel) ? (
+              target ? (
                 <SketchyButton
                   onClick={handleCopyUrl}
                   size="sm"
@@ -151,7 +170,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
             }
           >
             <div className="space-y-2">
-              <p className="text-xs opacity-75">OBS links include core visual settings. Local stickers, custom trigger rules and premium effects stay in this browser.</p>
+              <p className="sketch-help-text text-sm">OBS links include core visual settings. Local stickers, custom trigger rules and premium effects stay in this browser.</p>
               {copyError !== null && <p role="alert" className="text-xs">{copyError}</p>}
               <SketchySelect
                 value={settings.platform}
@@ -161,20 +180,29 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
                 textColor={themeColors.textColor}
                 themeColors={themeColors}
               />
+              <SketchySelect value={settings.chatProvider ?? 'auto'}
+                onChange={val=>{setSettings(s=>({...s,chatProvider:val as AppSettings['chatProvider']}));}}
+                options={[{value:'auto',label:'Auto · prefer shared native feed'},{value:'chatbus',label:'Direct Chatbus'},{value:'chatterino',label:'Chatterino only'}]}
+                strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} themeColors={themeColors}/>
+              {showNativeHelp && <p data-backend-help="chatterino" className="sketch-help-text text-sm">{nativeAllowed
+                ? preference === 'chatterino'
+                  ? 'Native chat requires an explicitly shared channel in Chatterino. No direct fallback.'
+                  : 'Native chat requires an explicitly shared channel in Chatterino. Auto falls back to the normal provider connection.'
+                : 'Native sharing is available on the approved Pages origin or local port 5219 only.'}</p>}
               <div className="flex gap-2">
                 <SketchyInput
                   value={settings.platform === 'youtube' ? settings.youtubeVideoId : settings.channel}
                   onChange={(val) => { setSettings((s) => s.platform === 'youtube'
                     ? { ...s, youtubeVideoId: val }
-                    : { ...s, channel: val.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') }); }}
-                  hint={settings.platform === 'youtube' ? 'YouTube video ID or live URL' : `${settings.platform === 'kick' ? 'Kick' : 'Twitch'} channel`}
+                    : { ...s, channel: s.platform==='tiktok'?val:val.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') }); }}
+                  hint={settings.platform === 'youtube' ? 'YouTube video ID or live URL' : settings.platform==='tiktok'?'TikTok username or LIVE URL':`${settings.platform === 'kick' ? 'Kick' : 'Twitch'} channel`}
                   strokeColor={themeColors.strokeColor}
                   textColor={themeColors.textColor}
                   className="flex-1"
                 />
                 <SketchyButton
                   onClick={() => { void (connected ? onDisconnect : onConnect)?.(); }}
-                  disabled={!(connected ? onDisconnect : onConnect) || (settings.platform === 'youtube' ? !normalizeYouTubeVideoId(settings.youtubeVideoId) : !settings.channel)}
+                  disabled={!(connected ? onDisconnect : onConnect) || (!connected&&!target)}
                 variant="primary"
                 size="md"
                 strokeColor={themeColors.strokeColor}
@@ -185,9 +213,11 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
                   {connected ? '🔌 Disconnect' : '🔗 Connect'}
                 </SketchyButton>
               </div>
+              {showDirectProvider && settings.platform==='tiktok' && <p data-backend-help="tiktok" className="text-sm opacity-75">{relayPlatforms.includes('tiktok')?'TikTok LIVE uses the local Chatbus host. Stream must be live.':preference==='auto' && nativeAllowed?'Direct TikTok fallback requires the local Sketchy Chat host.':'TikTok LIVE requires the local Sketchy Chat host; static Pages cannot connect directly.'}</p>}
               {selectedStreamerbot && <p className="text-sm opacity-75" data-streamerbot-room>Local Streamer.bot feed configured for this room.</p>}
-              {settings.platform === 'youtube' && !selectedStreamerbot && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+              {showYouTube && youtubeApiKeyConfigured && <p data-backend-help="youtube-api" className="text-sm opacity-75">Using the configured YouTube API key for direct chat.</p>}
+              {showYouTubeOAuth && (
+                <div data-backend-help="youtube-oauth" className="flex flex-wrap items-center gap-2 pt-1">
                   {youtubeOAuth.available && youtubeOAuth.configured ? (
                     <SketchyButton
                       onClick={youtubeOAuth.connected ? handleYouTubeOAuthSignOut : handleYouTubeOAuthSignIn}
@@ -201,8 +231,8 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
                       {youtubeOAuth.connected ? '✓ YouTube signed in · Sign out' : '▶ Sign in to YouTube'}
                     </SketchyButton>
                   ) : (
-                    <p className="text-sm opacity-60 leading-snug">
-                      {youtubeOAuth.available
+                    <p className="sketch-help-text text-sm leading-snug">
+                      {relayPlatforms.includes('youtube')?'Public YouTube chat is available through the local host without signing in. Official API or OAuth is preferred when configured.':youtubeOAuth.available
                         ? 'Local OAuth is available; configure SKETCHY_YOUTUBE_CLIENT_ID in the local host environment.'
                         : 'Local OAuth is loopback-only. Hosted YouTube can use VITE_YOUTUBE_API_KEY.'}
                     </p>
@@ -217,7 +247,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
         <div data-basic-group="presets" className="min-w-0 @min-[520px]:col-span-2 @min-[880px]:col-span-6">
           <PresetManager compact
             settings={settings}
-            onLoad={(newSettings) => { setSettings((current) => ({ ...DEFAULT_SETTINGS, ...newSettings, messageFont: normalizeChatFont(newSettings.messageFont), platform: current.platform, channel: current.channel, youtubeVideoId: current.youtubeVideoId })); }}
+            onLoad={(newSettings) => { setSettings((current) => ({ ...DEFAULT_SETTINGS, ...newSettings, messageFont: normalizeChatFont(newSettings.messageFont), platform: current.platform, chatProvider: current.chatProvider, channel: current.channel, youtubeVideoId: current.youtubeVideoId })); }}
             strokeColor={themeColors.strokeColor}
             textColor={themeColors.textColor}
           />
@@ -312,7 +342,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
             strokeColor={themeColors.strokeColor}
             textColor={themeColors.textColor}
           />
-          <p className="text-sm opacity-60 leading-snug mt-1">Softens older chat where it leaves the canvas. Follows the current chat mode automatically.</p>
+          <p className="sketch-help-text text-sm leading-snug mt-1">Softens older chat where it leaves the canvas. Follows the current chat mode automatically.</p>
         </div>
         )}
 
@@ -466,7 +496,7 @@ export const BasicTab: React.FC<Props> = React.memo(({ settings, setSettings, co
           <SketchySelect ariaLabel="Print material" value={settings.printMaterial}
             options={PRINT_MATERIALS} onChange={value => { setSettings(s => ({ ...s, printMaterial: normalizePrintMaterial(value) })); }}
             strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} themeColors={themeColors} />
-          <p className="text-xs opacity-75 mt-1">{PRINT_MATERIALS.find(item => item.value === settings.printMaterial)?.description}</p>
+          <p className="sketch-help-text text-sm mt-1">{PRINT_MATERIALS.find(item => item.value === settings.printMaterial)?.description}</p>
           {settings.printMaterial !== 'sketch' && !settings.userColorMessageBoxes && <SketchyCheckbox checked={settings.printMaterialPalette}
             onChange={value => { setSettings(s => ({ ...s, printMaterialPalette: value })); }}
             label="Material colors" strokeColor={themeColors.strokeColor} textColor={themeColors.textColor} />}

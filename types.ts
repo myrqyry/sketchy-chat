@@ -1,7 +1,7 @@
 
 import React from 'react';
 import type { ImageRoughSettings } from './vendor/svg-roughifier/src/roughSettings';
-import type { Badge } from '@myrqyry/chatbus';
+import type { Badge, ChatMessage as ChatbusMessage } from '@myrqyry/chatbus';
 
 export type PrintMaterial = 'sketch' | 'risograph' | 'linocut' | 'cyanotype' | 'xerox' | 'collage';
 
@@ -84,7 +84,7 @@ export interface TwitchMessageTags {
   'user-id'?: string;
 }
 
-export type ChatSourcePlatform = 'twitch' | 'kick' | 'youtube';
+export type ChatSourcePlatform = 'twitch' | 'kick' | 'youtube' | 'tiktok';
 
 export type DeleteAnimation = 'mix' | 'scribble' | 'crumple' | 'none';
 export type DeleteAnimationStyle = 'scribble' | 'crumple';
@@ -99,7 +99,14 @@ export interface ChatMessage {
   badges: { [key: string]: string } | null;
   timestamp: number;
   platformUserId?: string;
-  cosmeticBadges?: Badge[]; // Resolved 7TV / BTTV / FFZ user images from Chatbus
+  platform?: ChatbusMessage['platform'];
+  channelId?: string;
+  channelName?: string;
+  reply?: ChatbusMessage['reply'];
+  traits?: ChatbusMessage['traits'];
+  source?: ChatbusMessage['source'];
+  badgeRefs?: ChatbusMessage['user']['badgeRefs'];
+  cosmeticBadges?: Badge[]; // Resolved native and third-party user images from Chatbus
   sevenTVPaint?: SevenTVPaint; // 7TV v4 layers for username and message bubble
   /** Transient moderation state; never persisted to chat history. */
   deletionStyle?: DeleteAnimationStyle;
@@ -441,6 +448,7 @@ export interface MessageRenderConfig {
 export interface AppSettings {
   // Connection
   platform: ChatSourcePlatform;
+  chatProvider: 'auto' | 'chatbus' | 'chatterino';
   channel: string;
   youtubeVideoId: string;
 

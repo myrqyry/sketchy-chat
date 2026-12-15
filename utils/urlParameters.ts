@@ -5,13 +5,14 @@
  */
 
 import { AppSettings, type ChatSourcePlatform } from '../types';
-import { normalizeYouTubeVideoId } from './chatSource';
+import { normalizeYouTubeVideoId, sourceTarget } from './chatSource';
 import { decodePortableStyle } from './portableStyle';
 
 export interface UrlParameters {
   style?: ReturnType<typeof decodePortableStyle>;
   styleInvalid?: boolean;
   platform?: ChatSourcePlatform;
+  chatProvider?: AppSettings['chatProvider'];
   channel?: string;
   video?: string;
   stats?: boolean;
@@ -37,11 +38,12 @@ export function parseUrlParameters(): UrlParameters {
     return {
       style,
       styleInvalid: encodedStyle !== null && !style ? true : undefined,
-      platform: params.has('platform') && ['twitch','kick','youtube'].includes(params.get('platform') ?? '')
+      platform: params.has('platform') && ['twitch','kick','youtube','tiktok'].includes(params.get('platform') ?? '')
         ? params.get('platform') as ChatSourcePlatform
         : undefined,
+      chatProvider: params.has('chatProvider') && ['auto','chatbus','chatterino'].includes(params.get('chatProvider') ?? '') ? params.get('chatProvider') as AppSettings['chatProvider'] : undefined,
       channel: params.has('channel')
-        ? sanitizeChannelName(params.get('channel')!)
+        ? (params.get('platform')==='tiktok'?sourceTarget('tiktok',params.get('channel')??'',''):sanitizeChannelName(params.get('channel')!))
         : undefined,
 
       video: params.has('video')
@@ -80,6 +82,7 @@ export function applyUrlOverrides(settings: AppSettings, params: UrlParameters):
   if (params.platform) result.platform = params.platform;
   else if (params.video) result.platform = 'youtube';
   else if (params.channel) result.platform = 'twitch'; // legacy OBS links were Twitch-only
+  if (params.chatProvider) result.chatProvider = params.chatProvider;
   if (params.channel) result.channel = params.channel;
   if (params.video) result.youtubeVideoId = params.video;
 

@@ -56,6 +56,35 @@ const msg: ChatMessage = {
 
 describe('ChatMessageItem capacity retirement animation',()=>{
 
+  it('shows only evidenced provider reply context and message traits as literal text', () => {
+    const message: ChatMessage={...msg,reply:{parentDisplayName:'Ink',parentMessageBody:'<b>earlier</b>'},
+      traits:{firstMessage:true,highlighted:true,customRewardId:'reward-1'}};
+    const view=render(<ChatMessageItem message={message} badgesMap={{}}
+      renderConfig={{...DEFAULT_SETTINGS,animateScribble:false} as unknown as MessageRenderConfig} hideAfter={0} chatMode="vertical"/>);
+    expect(view.getByText('↳ @Ink: <b>earlier</b>')).not.toBeNull();
+    expect(view.getByText('First chat')).not.toBeNull();
+    expect(view.getByText('Highlighted')).not.toBeNull();
+    expect(view.getByText('Reward')).not.toBeNull();
+    expect(view.container.querySelector('[data-message-reply] b')).toBeNull();
+    view.rerender(<ChatMessageItem message={msg} badgesMap={{}}
+      renderConfig={{...DEFAULT_SETTINGS,animateScribble:false} as unknown as MessageRenderConfig} hideAfter={0} chatMode="vertical"/>);
+    expect(view.container.querySelector('[data-message-reply]')).toBeNull();
+    expect(view.container.querySelector('[data-message-traits]')).toBeNull();
+  });
+
+  it('shows honest Kick and YouTube badge fallbacks without duplicating resolved native artwork', () => {
+    const message:ChatMessage={...msg,platform:'kick',badgeRefs:[{provider:'kick',id:'moderator'},{provider:'kick',id:'sub_gifter',version:'25'}],
+      cosmeticBadges:[{id:'moderator',provider:'kick',scope:'native',images:[{url:'https://example.com/mod.svg'}],title:'Moderator'}]};
+    const props={badgesMap:{},renderConfig:{...DEFAULT_SETTINGS,animateScribble:false} as unknown as MessageRenderConfig,hideAfter:0,chatMode:'vertical' as const};
+    const view=render(<ChatMessageItem message={message} {...props}/>);
+    expect(view.getByAltText('Moderator')).not.toBeNull();
+    expect(view.queryByText('MOD')).toBeNull();
+    expect(view.getByText('GIFT 25')).not.toBeNull();
+    view.rerender(<ChatMessageItem message={{...msg,platform:'youtube',badgeRefs:[{provider:'youtube',id:'member'},{provider:'youtube',id:'owner'}]}} {...props}/>);
+    expect(view.getByText('MEMBER')).not.toBeNull();
+    expect(view.getByText('OWNER')).not.toBeNull();
+  });
+
   it.each([
     ['vertical', 'svg'],
     ['danmaku', 'svg'],
@@ -246,7 +275,7 @@ describe('ChatMessageItem capacity retirement animation',()=>{
     expect(view.container.querySelector('[data-generated-avatar]')).toBeNull();
   });
 
-  it('keeps wrapped chat text compact even when the font size increases',()=>{
+  it('keeps default chat line spacing compact while leaving large glyphs room',()=>{
     const messageWithWrap={...msg,content:'line one line two',parsedContent:[{type:'text' as const,content:'line one line two'}]};
     const props={
       message:messageWithWrap,
@@ -262,7 +291,7 @@ describe('ChatMessageItem capacity retirement animation',()=>{
     view.rerender(<ChatMessageItem {...props}
       renderConfig={{...DEFAULT_SETTINGS,textSizeMultiplier:2,animateScribble:false} as unknown as MessageRenderConfig}
     />);
-    expect(parseFloat(content.style.lineHeight)).toBeCloseTo(26.2, 1);
+    expect(parseFloat(content.style.lineHeight)).toBeCloseTo(30.8, 1);
   });
 
   it('uses ordinary breakable spaces between words and long links, without invisible spacer lines',()=>{

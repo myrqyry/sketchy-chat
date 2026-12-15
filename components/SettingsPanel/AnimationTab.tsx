@@ -41,7 +41,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
                 strokeColor={themeColors.strokeColor}
                 themeColors={themeColors}
               />
-              {selectedEntryAnimation && <p className="text-lg opacity-60 italic leading-snug">{selectedEntryAnimation.desc}</p>}
+              {selectedEntryAnimation && <p className="sketch-help-text text-sm leading-snug">{selectedEntryAnimation.desc}</p>}
             </div>
 
             <div className="space-y-2">
@@ -54,7 +54,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
                 strokeColor={themeColors.strokeColor}
                 themeColors={themeColors}
               />
-              {selectedExitAnimation && <p className="text-lg opacity-60 italic leading-snug">{selectedExitAnimation.desc}</p>}
+              {selectedExitAnimation && <p className="sketch-help-text text-sm leading-snug">{selectedExitAnimation.desc}</p>}
             </div>
 
             {settings.animateScribble && (
@@ -73,7 +73,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
                 strokeColor={themeColors.strokeColor}
                 themeColors={themeColors}
               />
-              <p className="text-sm opacity-60 leading-snug">Only individual moderator deletions. Bans and chat clears still remove immediately.</p>
+              <p className="sketch-help-text text-sm leading-snug">Only individual moderator deletions. Bans and chat clears still remove immediately.</p>
             </div>
             )}
 
@@ -106,7 +106,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
                 strokeColor={themeColors.strokeColor}
                 textColor={themeColors.textColor}
               />
-              <p className="text-lg opacity-60 leading-relaxed">Cycles alternate hand-drawn outlines. The text and bubble surface stay fixed.</p>
+              <p className="sketch-help-text text-sm leading-snug">Cycles alternate hand-drawn outlines. The text and bubble surface stay fixed.</p>
             </div>
             )}
 
@@ -122,7 +122,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
                 strokeColor={themeColors.strokeColor}
                 textColor={themeColors.textColor}
               />
-              <p className="text-lg opacity-60 leading-relaxed">Randomizes animation speed per message. Higher = more variety between messages.</p>
+              <p className="sketch-help-text text-sm leading-snug">Randomizes animation speed per message. Higher = more variety between messages.</p>
             </div>
             )}
 
@@ -137,7 +137,7 @@ export const AnimationTab: React.FC<Props> = React.memo(({ settings, setSettings
                 strokeColor={themeColors.strokeColor}
                 textColor={themeColors.textColor}
               />
-              <p className="text-lg opacity-60 leading-relaxed">Varies each message’s stable hand-drawn geometry without swapping styles after entry.</p>
+              <p className="sketch-help-text text-sm leading-snug">Varies each message’s stable hand-drawn geometry without swapping styles after entry.</p>
             </div>
 
 

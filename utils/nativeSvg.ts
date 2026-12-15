@@ -1,3 +1,4 @@
+import {fitSketchyDimensions,type ImageSizeFit} from './imageSizing';
 import type { SketchyImageResult } from '../types';
 import {
   sanitizeSvgMarkup,
@@ -15,6 +16,7 @@ export const isNativeSvgSource = (source: string): boolean =>
 
 interface NativeSvgOptions {
   size?: number;
+  sizeFit?: ImageSizeFit;
   vectorStyle?: 'classic' | 'noto';
   strokeWidth?: number;
   roughness?: number;
@@ -60,10 +62,7 @@ export async function roughenNativeSvg(
   const sourceW = view.length === 4 && view[2] > 0 ? view[2] : fromAttr('width');
   const sourceH = view.length === 4 && view[3] > 0 ? view[3] : fromAttr('height');
   const max = Math.max(1, options.size ?? 32);
-  const scale = Number.isFinite(sourceW) && sourceW > 0 && Number.isFinite(sourceH) && sourceH > 0
-    ? Math.min(max / sourceW, max / sourceH) : 1;
-  const width = scale === 1 && !(sourceW > 0) ? max : Math.max(1, Math.round(sourceW * scale));
-  const height = scale === 1 && !(sourceH > 0) ? max : Math.max(1, Math.round(sourceH * scale));
+  const {width,height}=fitSketchyDimensions(sourceW,sourceH,max,options.sizeFit);
   const roughSvg = renderImageInk(safe, options);
   return {
     dataUrl: svgMarkupToDataUrl(roughSvg),

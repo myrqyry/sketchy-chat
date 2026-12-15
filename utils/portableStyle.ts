@@ -3,11 +3,11 @@ import { ANNOTATION_EFFECT_OPTIONS } from '../types';
 import { ANIMATION_PRESETS, CHAT_MODES, DEFAULT_SETTINGS, DOODLE_STYLES, EXIT_ANIMATIONS, FILL_STYLES, MESSAGE_SHAPES, SKETCH_PRESET_OPTIONS, STROKE_DASH_PRESETS_UI, DIMENSION_PRESETS_UI } from '../components/SettingsPanel/constants';
 import { CHAT_FONTS } from '../constants/chatFonts';
 import { ROUGH_SETTING_FIELDS } from '../vendor/svg-roughifier/src/roughSettings';
-import { normalizeYouTubeVideoId } from './chatSource';
+import { normalizeYouTubeVideoId, sourceTarget } from './chatSource';
 import { PRINT_MATERIALS } from './printMaterials';
 
 const MAX_STYLE_LENGTH = 8192;
-export type PortableStyle = Omit<AppSettings, 'platform' | 'channel' | 'youtubeVideoId' | 'localStickers' | 'triggerRules' | 'premiumStyle'>;
+export type PortableStyle = Omit<AppSettings, 'platform' | 'chatProvider' | 'channel' | 'youtubeVideoId' | 'localStickers' | 'triggerRules' | 'premiumStyle'>;
 type Validator = (value: unknown) => boolean;
 const number = (min: number, max: number): Validator =>
   value => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -106,8 +106,9 @@ export function buildObsUrl(base: string, settings: AppSettings): URL {
   url.password = '';
   url.search = '';
   url.searchParams.set('platform', settings.platform);
+  url.searchParams.set('chatProvider', settings.chatProvider ?? 'auto');
   if (settings.platform === 'youtube') url.searchParams.set('video', normalizeYouTubeVideoId(settings.youtubeVideoId));
-  else url.searchParams.set('channel', settings.channel);
+  else url.searchParams.set('channel', settings.platform==='tiktok'?sourceTarget('tiktok',settings.channel,''):settings.channel);
   url.hash = 'style=' + encodePortableStyle(settings);
   return url;
 }

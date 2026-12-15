@@ -99,6 +99,7 @@ export const DIMENSION_PRESETS_UI: { id: 'auto' | 'small' | 'medium' | 'large' |
 
 export const DEFAULT_SETTINGS: AppSettings = {
   platform: 'twitch',
+  chatProvider: 'auto',
   channel: '',
   youtubeVideoId: '',
   maxMessages: 15,

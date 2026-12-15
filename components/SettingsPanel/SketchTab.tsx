@@ -125,7 +125,7 @@ export const SketchTab: React.FC<Props> = React.memo(({
             textColor={themeColors.textColor}
             themeColors={themeColors}
           />
-          <PanelText className="opacity-60 text-base italic leading-snug mt-1">
+          <PanelText className="sketch-help-text text-sm leading-snug mt-1">
             {SKETCH_PRESET_OPTIONS.find((p) => p.id === settings.sketchPreset)?.desc ?? 'Custom mix of rough.js options'}
           </PanelText>
         </PanelSection>

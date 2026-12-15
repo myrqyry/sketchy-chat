@@ -376,7 +376,7 @@ export const SketchySlider: React.FC<SketchySliderProps> = ({
   if (compact) {
     return (
       <div className={`sketch-ink-slider min-w-0 ${className}`}>
-        <span className="text-sm font-semibold min-w-0 truncate" style={{ color: effectiveText }} title={label}>{label}</span>
+        <span className="text-sm font-semibold min-w-0 break-words leading-snug" style={{ color: effectiveText }} title={label}>{label}</span>
         {track}
         <output className="text-sm font-bold text-right tabular-nums" style={{ color: effectiveText }}>{value}</output>
       </div>
@@ -386,7 +386,7 @@ export const SketchySlider: React.FC<SketchySliderProps> = ({
   return (
     <div className={className}>
       {(label || showValue) && (
-        <div className="flex justify-between mb-0.5">
+        <div className="flex justify-between items-baseline gap-2 mb-0.5">
            {label && <span className="text-xl font-bold" style={{ color: effectiveText }}>{label}</span>}
            {showValue && <span className="text-xl font-bold" style={{ color: effectiveText }}>{value}</span>}
         </div>
@@ -745,7 +745,7 @@ export const SketchySelect: React.FC<SketchySelectProps> = ({
         {selectedOption ? (
           <span>{selectedOption.emoji && `${selectedOption.emoji} `}{selectedOption.label}</span>
         ) : (
-          <span className="opacity-50">{hint}</span>
+          <span>{hint}</span>
         )}
       </button>
 

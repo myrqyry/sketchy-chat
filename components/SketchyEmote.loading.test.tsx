@@ -62,6 +62,15 @@ describe('SketchyEmote pending conversion', () => {
     expect([image.width, image.height]).toEqual([7, 36]);
   });
 
+  it('height-fits a wide emote on native fallback load without distorting it', () => {
+    const view=render(<SketchyEmote src="/wide.gif" alt="Height-fit emote" width={36} height={36}
+      fitSourceDimensions sizeFit="height" animated={false} liveSketch />);
+    const image=view.getByAltText('Height-fit emote') as HTMLImageElement;
+    Object.defineProperties(image,{naturalWidth:{value:120},naturalHeight:{value:40}});
+    fireEvent.load(image);
+    expect([image.width,image.height]).toEqual([108,36]);
+  });
+
   it('fits an already-loaded badge when its dimensionless fallback arrives later', () => {
     const view = render(<SketchyEmote src="/badge.png" alt="Badge" width={18} height={18} animated={false} />);
     const image = view.getByAltText('Badge') as HTMLImageElement;

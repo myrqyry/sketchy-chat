@@ -16,10 +16,11 @@ export const PaintedUsername = forwardRef<HTMLSpanElement, Props>(function Paint
   return (
     <span
       ref={ref}
-      className="font-bold inline-block handwritten-username leading-tight"
+      className="font-bold inline-block min-w-0 max-w-full handwritten-username leading-snug"
       style={{
         fontSize: fontSize + 'px',
         color,
+        overflowWrap: 'anywhere',
         ...(paint ? { position: 'relative', isolation: 'isolate' as const, filter: paint.filter } : {}),
       }}
       {...(paint ? { 'data-name-paint': 'true' } : {})}
@@ -33,7 +34,8 @@ export const PaintedUsername = forwardRef<HTMLSpanElement, Props>(function Paint
           style={{
             position: 'absolute',
             inset: 0,
-            whiteSpace: 'pre',
+            whiteSpace: 'inherit',
+            overflowWrap: 'inherit',
             pointerEvents: 'none',
             opacity: layer.opacity,
             ...(layer.backgroundImage
