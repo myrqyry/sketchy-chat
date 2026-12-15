@@ -14,10 +14,7 @@ Sketchy Chat only constructs and presents its distinct visual layers.
 5. The original accessible name stays visible as a fallback. Decorative
    layers use aria-hidden and do not duplicate accessible spoken text.
 
-The old Sketchy v4 network query/cache was removed. It also previously
-constructed invalid CSS with a trailing inherit background layer; that path
-is removed. HTTPS-only image source validation and numeric style validation
-are preserved at the provider-to-renderer boundary.
+Chatbus owns network queries and identity caching. Sketchy validates HTTPS-only image sources and numeric styles at the provider-to-renderer boundary.
 
 ## Initial paint admission and message fill
 
@@ -55,7 +52,5 @@ but both use the same Chatbus source semantics, not competing parsers.
 ## Evidence boundaries
 
 Chatbus unit tests cover typed v4 normalization and successful and failed
-caching. Sketchy tests check the visual projection and the DOM. A Chromium
-computed-style probe verified layer opacity and gradient rendering. A live
-v4 query was accepted for a public identity with no active paint.
-An OBS CEF check, live painted-user v4 sample and actual image-paint asset delivery remain unverified. Chromium verified solid and gradient fill pixels, unchanged ordinary outline colors, replacement and disabling of paint in vertical and danmaku modes.
+caching. Sketchy tests check the visual projection, DOM, layer opacity and gradient rendering.
+The Chromium fixture checks solid and gradient fill pixels, stable ordinary outline colors, paint replacement and disabling in vertical and danmaku modes. Native OBS CEF and live painted-user image delivery require separate qualification.

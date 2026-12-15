@@ -110,7 +110,7 @@ Native SVG artwork and raster-traced geometry enter `imageInkRenderer.ts`,
 which applies the selected Classic or Noto brush using the shared Rough.js
 SVG roughifier. Source colors, shapes and transforms are geometry. Raster display dimensions
 and trace resolution are separate: preserve native detail toward 96px on the
-long edge, retain the existing 48px minimum short-edge target and cap trace
+long edge, target a minimum 48px short edge and cap trace
 dimensions at 512px. Animation decoding avoids premature thumbnail reduction.
 For traces no larger than 128px on either axis, missing/sparse geometry or
 missing significant source pigments can trigger Rustorizer recovery. A valid
@@ -135,9 +135,7 @@ not a WebGPU compute tracer. A restarted GIF decoder discards the incomplete
 atlas prefix. The page builder rasterizes each drawing at its own origin
 at 2x resolution, then copies into a shared canvas with two-pixel transparent
 gutters. It encodes one lossless PNG per bounded page (up to 32 unique
-drawings, 2048px per side, bounded accumulated SVG markup). Rasterizing
-a translated composite SVG caused subtle antialias rounding differences;
-origin-local rendering retains exact sampled pixels. Atlas tiles refer to
+drawings, 2048px per side, bounded accumulated SVG markup). Origin-local rendering avoids the antialias rounding differences of a translated composite SVG and retains exact sampled pixels. Atlas tiles refer to
 page index and pixel rectangle; repeated drawings reuse coordinates.
 `AtlasArtwork` advances the clipped nested SVG viewport without replacing
 texture URLs, including animated badges and independent overlay layers. Playback starts after the full loop is ready; the scribble remains
@@ -150,7 +148,7 @@ playback, with no substitute live filter or persistent cache entry.
 The render hook publishes each result independently and debounces only
 artwork-setting changes.
 
-Artwork cache version 23 invalidates previous simplified geometry without requiring a manual cache reset. A versioned render identity coalesces concurrent duplicate requests and shares
+Artwork uses cache version 23. The versioned render identity prevents incompatible cached geometry from being reused, coalesces concurrent duplicate requests and shares
 results across message instances. Cold conversions use a four-active,
 48-waiting FIFO; excess requests temporarily display the source. Completed
 memory entries use a 500-entry / estimated 32 MiB weighted LRU. OPFS stores
@@ -206,7 +204,7 @@ useSettingsPersistence hook (receives settings from App)
     ├── JSON.stringify(settings)
     │
     ▼
-localStorage.setItem('scribble-settings-v2', JSON.stringify(settings))
+saveSettings(settings) → localStorage ('scribble-settings-v2', versioned JSON)
 ```
 
 The named app theme is persisted separately by `src/theme/ThemeProvider.tsx` under `myrqyry-theme-config`; it is not part of `AppSettings`.
@@ -273,7 +271,7 @@ All network operations (emotes, badges) are wrapped in try/catch with graceful d
 Settings are debounced (500ms) before writing to localStorage to avoid excessive writes during rapid UI changes.
 
 ### 4. Performance Monitoring
-`App.tsx` initializes GSAP FPS monitoring via `setupGSAPPerformanceMonitoring()` from `utils/animations.ts`, which scales animation intensity down when sustained low FPS is detected.
+`App.tsx` initializes GSAP FPS monitoring via `setupGSAPPerformanceMonitoring()` from `utils/animations.ts`, which samples FPS for the scoped decorative-motion budget. Entry, exit and the global animation clock remain independent.
 
 ### 5. Shared Chatbus Boundary
 Chatbus owns normalized provider transport and identity metadata. Auto prefers an authorized Chatterino feed unless an exact Streamer.bot room is configured; native-only fails closed, and Direct Chatbus skips discovery. Local Vite dev/preview supports shared same-origin Kick, public YouTube and TikTok rooms. Kick has a browser connector fallback; YouTube prefers a configured API key, then local OAuth, then the public local reader. TikTok direct access requires the local host. The relay pools canonical rooms, enforces loopback and same-origin upgrades, and releases the upstream when its final subscriber leaves. Anonymous TMI remains a Twitch compatibility fallback. Native/provider live availability and OBS CEF qualification are separate from controlled browser tests.

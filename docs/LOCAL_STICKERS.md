@@ -1,7 +1,7 @@
 # Local authored stickers
 
 In Settings → Triggers → Local stickers, enter a complete alias such as
-:ink: and import a PNG. Apply the settings. New incoming messages matching
+:ink: (1–24 letters, digits, underscores or dashes between colons) and import a PNG. Apply the settings. Incoming messages matching
 that exact whitespace-delimited alias render the original art, including
 when sketchy emote conversion is enabled. Platform emotes and resolved
 Chatbus fragments keep precedence. Existing provider overlay/modifier
@@ -17,14 +17,9 @@ network service, or changes to provider emote sets.
 
 Stickers persist in the current browser's settings storage, not across
 different browser profiles or OBS browser-source storage automatically.
-They affect future messages, not history. These are static stickers;
-pack import/export and animated authoring are not implemented.
+They affect incoming messages, not history. Versioned appearance preset JSON includes validated static stickers; portable OBS URLs exclude them. Dedicated sticker-pack import/export and animated authoring are not implemented.
 
-Verification: 420 Vitest tests, typecheck, production build, and actual
-Chromium import/render/reload/remove using the transparent 128px PNG
-exported by ScribblyV. Native OBS CEF and live provider traffic were not
-verified. The previously documented broad ESLint failures remain outside
-this change.
+Verification: `pnpm test`, `pnpm typecheck`, `pnpm build`, and `pnpm lint` check the repository. The Chromium fixture exercises import/render/reload/remove using a transparent 128px PNG. Native OBS CEF and live provider traffic require separate qualification.
 
 Run STICKER_FIXTURE=/path/to/export.png node scripts/check-local-sticker.mjs
 with local Chromium/Playwright (PLAYWRIGHT_ENTRY and BROWSER_BIN overrides).
